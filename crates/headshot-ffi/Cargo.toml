@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-ffi"
+description = "The Headshot tracker's output for ARKit's poses, for Swift and C, and its pipeline after the pose (its signals, steadying, centring and smoothing) for the macOS Vision tracker, which reads the head itself"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+headshot = { path = "../headshot" }
+serde.workspace = true
+serde_json.workspace = true

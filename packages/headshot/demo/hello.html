@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 itsloopyo -->
+<meta charset="utf-8">
+<title>Headshot hello</title>
+<button id="recenter">Recenter</button>
+<pre id="out">Starting...</pre>
+<script type="module">
+  import { startHeadTracker } from '../dist/index.js';
+
+  const out = document.getElementById('out');
+  let centred = false;
+  const tracker = await startHeadTracker({ onPose: () => {}, onCentre: () => (centred = true) });
+  document.getElementById('recenter').onclick = () => tracker.recenter();
+
+  function draw() {
+    const p = tracker.poseAt();
+    if (!p) out.textContent = 'Looking for a head...';
+    else if (!centred) out.textContent = `yaw ${p.yaw.toFixed(1)}  pitch ${p.pitch.toFixed(1)}  roll ${p.roll.toFixed(1)}\nHold still to set the centre, or press Recenter: position starts then.`;
+    else out.textContent = `yaw ${p.yaw.toFixed(1)}  pitch ${p.pitch.toFixed(1)}  roll ${p.roll.toFixed(1)}\nx ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)} cm`;
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+</script>
+<p>Head tracking by Headshot, <a href="https://github.com/itsloopyo/headshot-runtime" target="_blank" rel="noopener">https://github.com/itsloopyo/headshot-runtime</a></p>

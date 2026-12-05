@@ -1,0 +1,149 @@
+[workspace]
+name = "headshot-runtime"
+description = "Head tracking with the Headshot models, for desktop and web apps"
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64", "osx-64", "osx-arm64"]
+# Nothing published in the last two weeks is installed.
+exclude-newer = "2026-11-03"
+
+# The release scripts (tools/release*.py) run on the host.
+[dependencies]
+python = "3.13.*"
+
+# These run in the containers in compose.yaml: the host needs only Docker. (The native tracker's
+# tasks, at the end, run on the host.)
+[tasks]
+test-rust = "docker compose run --build --rm rust cargo test --workspace --locked"
+lint = "docker compose run --build --rm rust cargo clippy --workspace --locked --all-targets -- -D warnings"
+# The tracker for the browser: the headshot-wasm crate, and wasm-bindgen's JavaScript for it;
+# and the CPU's pose net, the headshot-posenet crate, built with relaxed SIMD and without (each
+# in a target dir of its own, as their flags differ).
+wasm = "docker compose run --build --rm rust sh -c 'cargo build --release --locked -p headshot-wasm --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir packages/headshot/src/assets --out-name headshot_wasm /target/wasm32-unknown-unknown/release/headshot_wasm.wasm && for v in relaxed simd; do f=+simd128; [ $v = relaxed ] && f=+simd128,+relaxed-simd; RUSTFLAGS=\"-C target-feature=$f\" cargo build --release --locked -p headshot-posenet --target wasm32-unknown-unknown --target-dir /target/posenet-$v && cp /target/posenet-$v/wasm32-unknown-unknown/release/headshot_posenet.wasm packages/headshot/src/assets/headshot_posenet_$v.wasm || exit 1; done && sh tools/crate-licenses.sh headshot-wasm wasm32-unknown-unknown packages/headshot/build/licenses/rust'"
+# The browser's pose nets: the GPU's with a dynamic batch, and the CPU's weights.
+web-models = "docker compose run --build --rm python sh -c 'python -I tools/batch_models.py models/headshot packages/headshot/build/models && python -I tools/pose_weights.py models/headshot packages/headshot/build/models'"
+web-install = "docker compose run --build --rm node sh -c 'corepack enable && pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm-store'"
+# The npm package, in packages/headshot/dist, with the native trackers built so far (pixi run
+# native, below).
+build-js = { cmd = "docker compose run --build --rm node sh -c 'corepack enable && pnpm run build ../../models build/models'", depends-on = ["wasm", "web-models", "web-install"] }
+# The built package's native end: the page's (native.test.mjs) and an Electron main process's
+# (electron-main.test.mjs), each against stand-ins. The browser's tracker's reads a frame, against
+# nets that count them (pose-reads.test.mjs), and measures the camera's tilt against a tilt net that plays a camera's
+# part (camera-tilt.test.mjs), and the page's gravity reader (gravity.test.mjs). And the demos: the yard (demo-world.test.mjs),
+# its sights (demo-ads.test.mjs) and tutorial (demo-tutorial.test.mjs), the screen as a window
+# (demo-offaxis.test.mjs), the window's room (demo-window.test.mjs) and the RC racing's table
+# (demo-racing.test.mjs).
+test-js = { cmd = "docker compose run --build --rm node node --test scripts/native.test.mjs scripts/fill.test.mjs scripts/electron-main.test.mjs scripts/pose-reads.test.mjs scripts/camera-tilt.test.mjs scripts/gravity.test.mjs scripts/demo-world.test.mjs scripts/demo-ads.test.mjs scripts/demo-tutorial.test.mjs scripts/demo-offaxis.test.mjs scripts/demo-window.test.mjs scripts/demo-racing.test.mjs", depends-on = ["build-js"] }
+package = { depends-on = ["test-rust", "test-js"] }
+test = { depends-on = ["test-rust", "test-js", "lint"] }
+# headshot-ffi as a static library for iOS and for the simulator on Apple silicon, into
+# swift/HeadshotARKit/build. A static library needs no linker, so it is built here like the rest.
+ios-lib = "docker compose run --build --rm rust sh -c 'cargo build --release --locked -p headshot-ffi --target aarch64-apple-ios --target aarch64-apple-ios-sim && for t in ios ios-sim; do d=swift/HeadshotARKit/build/aarch64-apple-$t; mkdir -p $d && cp /target/aarch64-apple-$t/release/libheadshot_ffi.a $d/ || exit 1; done && sh tools/crate-licenses.sh headshot-ffi aarch64-apple-ios swift/HeadshotARKit/build/licenses/rust && cp LICENSE THIRD-PARTY-NOTICES.md swift/HeadshotARKit/build/'"
+# headshot-jni for an Android app's ABIs (arm64-v8a, armeabi-v7a), into android/build/jniLibs,
+# with android/kotlin's HeadshotTracker as its Kotlin end.
+android-lib = "docker compose run --build --rm android sh tools/android-lib.sh"
+# Cuts a release: pixi run release patch|minor|major (tools/release.py). The tag it pushes starts
+# .github/workflows/release.yml.
+release = "python -I tools/release.py"
+# For the release workflow: the iOS static libraries and the Android library, which build in the
+# containers, so on Linux (macOS runners have no Docker).
+release-libs = { depends-on = ["ios-lib", "android-lib"] }
+# For the release workflow, after the native trackers and the xcframework are in place: the tested
+# package, and the release's files in release/ (tools/release_assets.py <tag>).
+release-assets = { cmd = "python -I tools/release_assets.py", depends-on = ["package"] }
+# The demo page at http://127.0.0.1:8090/demo/, on the package built first, so it never serves a stale dist.
+demo = { cmd = "docker compose run --build --rm --service-ports demo", depends-on = ["build-js"] }
+
+# The native tracker (crates/headshot-native) is built on the machine it is for, since it opens
+# that machine's camera, and so not in a container: with a Rust of pixi's own, the containers'
+# version, so the host still needs nothing else (on macOS, Xcode's command line tools, which
+# hold the linker and the camera's headers; on Windows, the C++ build tools of Visual Studio
+# 2022 or 2026, which hold the linker and the C compiler for the camera, and git and CMake, which
+# build ONNX Runtime there).
+[feature.native.dependencies]
+rust = "1.92.*"
+python = "3.13.*"
+
+# The tools that write the Core ML nets the macOS trackers run (tools/coreml_models.py),
+# which check them on this Mac's Core ML (the camera tilt net's against ONNX Runtime's, at the
+# version the native tracker loads).
+[feature.native.target.osx-arm64.dependencies]
+coremltools = "9.0.*"
+onnx = "*"
+numpy = "*"
+onnxruntime = "1.26.*"
+
+[feature.native.tasks]
+# ONNX Runtime's shared library for this machine, into packages/headshot/build/native: Microsoft's
+# on macOS and Linux, built from source on Windows (an hour or more, the first time).
+native-onnxruntime = "python -I tools/fetch_onnxruntime.py packages/headshot/build/native"
+native-build = { cmd = "cargo build --release --locked -p headshot-native --target-dir target/native", env = { MACOSX_DEPLOYMENT_TARGET = "11.0" } }
+# The tracker for this machine, where the package takes it from (pixi run package, after) and
+# into a package already built.
+native = { cmd = "python -I tools/native_bundle.py", depends-on = ["native-onnxruntime", "native-build"] }
+native-test = "cargo test --locked -p headshot-native -p headshot-host -p headshot-engine --features headshot-engine/abi-check --target-dir target/native"
+# The Godot addon for this machine (engines/godot/project/addons/headshot): the GDExtension over
+# godot-cpp at the commit tools/godot_addon.py pins, the engine library, ONNX Runtime and the models.
+# Needs CMake and this machine's C++ compiler, and no Godot.
+godot-addon = { cmd = "python -I tools/godot_addon.py", depends-on = ["native-onnxruntime"] }
+# The Unity package's native part for this machine (engines/unity/com.itsloopyo.headshot): the engine library and ONNX
+# Runtime under Plugins, the models under Runtime/Resources, the licences under Licenses~. Needs no Unity.
+unity-package = { cmd = "python -I tools/unity_package.py", depends-on = ["native-onnxruntime"] }
+# The C library package (target/c-library/headshot), for a game on its own engine: the engine library with its header,
+# ONNX Runtime, the models and the licences. Windows x64 only so far. Needs no engine.
+c-library = { cmd = "python -I tools/c_library.py", depends-on = ["native-onnxruntime"] }
+# The package's editor tests in an editor of every Unity LTS line (tools/unity_test.py's LTS), each in its own project
+# under target/unity-test. Needs those editors (Unity Hub's folder, or UNITY_EDITORS), an activated Unity licence, and
+# HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+unity-test = { cmd = "python -I tools/unity_test.py", depends-on = ["unity-package"] }
+# The Unreal plugin for this machine (engines/unreal/Headshot), compiled by Unreal's BuildPlugin into
+# target/unreal/Headshot and put in the test project. Needs Unreal Engine 5.8 (UE_ROOT, or the launcher's place).
+unreal-plugin = { cmd = "python -I tools/unreal_plugin.py", depends-on = ["native-onnxruntime"] }
+# The plugin's automation tests in the test project (engines/unreal/Headshot/Source/Headshot/Private/Tests): the axes,
+# the golden with Unreal's own ONNX Runtime loaded, and the subsystem. Needs HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+unreal-test = { cmd = "python -I tools/unreal_plugin.py --test", depends-on = ["unreal-plugin"] }
+# The addon in Godot (engines/godot/project/tests/push_frames.gd): a recording's frames pushed in give the tracker
+# program's golden. Needs `godot` (4.3 or later) on the PATH, and HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+godot-test = { cmd = "godot --headless --path engines/godot/project --import && godot --headless --path engines/godot/project --script res://tests/push_frames.gd", depends-on = ["godot-addon"] }
+# After a release (pixi run release), with its tag checked out and its workflow's draft made: the engine packages,
+# tested, the C library package and the Claude Code plugin that installs them all, added to the draft, which is then
+# published (tools/publish_engines.py). Needs what godot-test, unity-test and unreal-test need.
+publish-engines = { cmd = "python -I tools/publish_engines.py", depends-on = ["godot-test", "unity-test", "unreal-test", "c-library"] }
+# The same, into release/engines only, at Cargo.toml's version and with this disk's addresses, to try the skill with
+# claude --plugin-dir release/engines/claude-plugin: the npm package and the Android library are the ones built here
+# (Docker), the npm package with this machine's native tracker, built first. Publishes nothing.
+publish-engines-local = { cmd = "python -I tools/publish_engines.py --local", depends-on = ["godot-test", "unity-test", "unreal-test", "c-library", "native", "build-js", "android-lib"] }
+# The skill tried on a project of your own, with nothing published: builds the one package named, makes the plugin with
+# it alone, and starts Claude Code (or --agent <command>) in the project. pixi run -e native try-skill godot <folder>.
+try-skill = "python -I tools/try_skill.py"
+# For the release workflow: this machine's native tracker, and its tests built for this machine
+# (test-rust runs them only on Linux).
+release-native = { depends-on = ["native", "native-test"] }
+
+[feature.native.target.osx-arm64.tasks]
+# The Swift package's binary, from the static libraries `pixi run ios-lib` built: Xcode's
+# xcodebuild puts them and the C header in one xcframework.
+ios-xcframework = { cmd = "sh tools/xcframework.sh", depends-on = ["ios-lib"] }
+# The Core ML nets (the pose net, the localizer and the landmark net), in headshot/ beside the tracker
+# with their licence (after ONNX Runtime's library, whose fetch empties the folder): it reads each net with its model on
+# the Neural Engine, and on ONNX Runtime's CPU where it does not load. And in geocalib/ the
+# camera tilt net for the Vision tracker, with its own licence.
+native-coreml = { cmd = "python -I tools/coreml_models.py models packages/headshot/build/native/darwin-arm64", depends-on = ["native-onnxruntime"] }
+# (And on a Mac the iOS app's library too, HeadshotFFI.xcframework, which the package carries in
+# dist/ios beside the Capacitor plugin that needs it: whatever builds the package here gets it.)
+native = { cmd = "python -I tools/native_bundle.py", depends-on = ["native-onnxruntime", "native-build", "native-coreml", "ios-xcframework"] }
+# The Vision tracker for macOS (vision/main.swift, linked with the tracker's pipeline,
+# crates/headshot-ffi), built on the host with Xcode's command line tools and pixi's Rust:
+# Apple's own face reading, which an app may start in place of the native tracker (the host's
+# `tracker: 'vision'`). Into build/native, and into a package already built. `vision-bench`
+# runs it over a still picture of a face moved by known amounts (no camera).
+vision = "sh tools/vision.sh"
+vision-bench = { cmd = "packages/headshot/build/native/darwin-arm64/headshot-vision bench", depends-on = ["vision"] }
+# For the release workflow: native, the xcframework made from iOS libraries a Linux job built and
+# put in swift/HeadshotARKit/build, and the Vision tracker (after native, whose ONNX Runtime fetch
+# empties the folder).
+release-native = { cmd = "python -I tools/native_bundle.py && sh tools/xcframework.sh && sh tools/vision.sh", depends-on = ["native-onnxruntime", "native-build", "native-coreml", "native-test"] }
+[feature.native.target.osx-64.tasks]
+vision = "sh tools/vision.sh"
+
+[environments]
+native = ["native"]

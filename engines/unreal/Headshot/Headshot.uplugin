@@ -1,0 +1,21 @@
+{
+	"FileVersion": 3,
+	"Version": 0,
+	"VersionName": "0.0.0",
+	"FriendlyName": "Headshot head tracking",
+	"Description": "Webcam head tracking inside the game: the player's head turns and leans the camera.",
+	"Category": "Input",
+	"CreatedBy": "itsloopyo",
+	"CreatedByURL": "https://github.com/itsloopyo/headshot-runtime",
+	"DocsURL": "https://github.com/itsloopyo/headshot-runtime/tree/main/engines/unreal",
+	"CanContainContent": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "Headshot",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Mac", "Linux" ]
+		}
+	]
+}

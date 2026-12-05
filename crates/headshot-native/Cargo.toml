@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-native"
+description = "The Headshot tracker as a program of its own: it opens the camera and writes out poses"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "headshot-tracker"
+path = "src/main.rs"
+
+[dependencies]
+headshot = { path = "../headshot" }
+headshot-host = { path = "../headshot-host" }
+headshot-ort = { path = "../headshot-ort" }
+serde.workspace = true
+serde_json.workspace = true
+
+[features]
+# The camera is a recording (headshot-host's src/camera/replay.rs), for the golden test (tests/golden.rs). Never in a release.
+replay = ["headshot-host/replay"]

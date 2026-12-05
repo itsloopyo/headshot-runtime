@@ -1,0 +1,37 @@
+{
+  "name": "@itsloopyo/headshot",
+  "version": "0.0.0",
+  "description": "Head tracking with the Headshot models: 6DoF head pose from a webcam, in the browser and natively beside a desktop app",
+  "license": "SEE LICENSE IN dist/LICENSE",
+  "author": "itsloopyo",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./host": {
+      "types": "./dist/host/index.d.ts",
+      "default": "./dist/host/index.js"
+    },
+    "./host/electron-main": {
+      "types": "./dist/host/electron-main.d.ts",
+      "default": "./dist/host/electron-main.js"
+    },
+    "./host/electron-preload": {
+      "types": "./dist/host/electron-preload.d.cts",
+      "default": "./dist/host/electron-preload.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "onnxruntime-web": "1.31.1",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "pnpm@10.34.9+sha512.f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32"
+}

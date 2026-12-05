@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-host"
+description = "The native tracker's host as a library: the camera, the nets and the frame loop, with nothing that acts on the whole process"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+build = "build.rs"
+
+[features]
+# The camera is a recording (src/camera/replay.rs), for golden tests. Never in a release.
+replay = []
+
+[dependencies]
+headshot = { path = "../headshot" }
+headshot-ort = { path = "../headshot-ort" }
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+# (Compiles the camera: src/camera/macos.m on macOS, src/camera/windows.c on Windows; on other systems it is not used.)
+cc = "=1.10.0"

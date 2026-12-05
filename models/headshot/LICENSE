@@ -1,0 +1,170 @@
+# Headshot Model Licence, version 1.0
+
+Copyright (c) 2026 itsloopyo
+
+TL;DR
+
+Free, with a credit, in:
+- any game, however big or profitable
+- free mods for games
+- tools and plugins for game developers
+- anything else non-commercial
+
+Not allowed unless itsloopyo agrees in writing:
+- standalone head trackers, free or paid
+- using the models to train other tracking models
+- business or government use outside games and game development
+- charging for the models, or for a plugin or mod built on them
+
+That is a summary, not the licence. The terms below are the licence.
+
+TERMS
+
+"The models" are the model files published with this licence in the
+models/headshot folder of https://github.com/itsloopyo/headshot-runtime,
+and every copy, conversion and modified or derivative version of them,
+whatever its format, precision, batch size or file name. The Headshot
+Runtime source code is licensed separately, under the MIT licence. By
+using, copying, modifying or distributing the models you accept these
+terms. If you do not accept them, you have no permission to do any of
+that.
+
+1. itsloopyo, the copyright holder, grants you a worldwide, perpetual,
+   non-exclusive, royalty-free licence to use, copy, modify and
+   distribute the models in:
+
+   a. games, whoever you are and however much money they make;
+
+   b. mods for games, prototypes of games, and tools, libraries, plugins,
+      bindings and ports made specifically for game developers to build
+      games or make them accessible;
+
+   c. anything that is not commercial, including personal projects,
+      education and research.
+
+   This licence cannot be withdrawn. Your rights under it end only as
+   clause 5 says.
+
+2. Whatever clause 1 says, you may not:
+
+   a. distribute, offer or run for others a tracking product that uses
+      the models, whether it contains them, downloads them or has its
+      user fetch them;
+
+   b. use the models or their outputs to train, tune, distil or otherwise
+      develop another model that finds, tracks or measures heads, faces
+      or eyes, have someone else do it for you, or give anyone the
+      outputs to do it with. Nobody has any right under this licence to
+      use or distribute a model made that way;
+
+   c. use or distribute the models commercially, internal business tools
+      included, unless clause 1(a) or 1(b) allows it;
+
+   d. charge for the models, for access to them, or for a wrapper or a
+      mod that uses them, alone or in a bundle. A mod must be free to
+      everyone: no charge for it, for any feature of it or for access,
+      however early, and it may not need anything its author charges
+      for.
+
+   Clause 2(d) does not stop you selling a game that uses the models,
+   selling a tool for game developers whose main purpose is something
+   else (a wrapper may be built in at no extra charge), taking donations
+   or other voluntary support that unlock nothing, or being paid for
+   your work on something this licence permits, as long as the payment
+   is not, whatever it is called, a price for the models, a wrapper or
+   a mod.
+
+3. In this licence:
+
+   a. A "game" is software made primarily for people to play for
+      entertainment, including simulators made for that. What counts is
+      what it is made and sold for, not what one buyer does with it.
+      Software, or an edition of a game, made or sold primarily to
+      train, assess, test or monitor people at work or for an
+      organisation is not a game.
+
+   b. A "mod" is an add-on or change to a game that needs the game to
+      run and is not made by the game's maker or publisher. Their own
+      add-ons are part of the game.
+
+   c. A "tracking product" is a product or service whose main purpose is
+      head, face or eye tracking, free or paid, for games or not.
+      Software that is not a game and supplies tracking to other
+      programs is one whatever else it does; a process that serves only
+      its own program is part of that program. These are not tracking
+      products: a game, just because it has head tracking in it; a mod
+      made for one particular game in any edition, even if head tracking
+      is all it does; and a library, plugin, binding or port for
+      developers to build into software this licence permits, with any
+      developer demo or test program that comes with it, as long as it
+      is not shipped as or with a ready-made tracker for end users and
+      that program supplies tracking to no other.
+
+   d. A "wrapper" is anything whose main purpose is to supply the models
+      or their tracking to developers.
+
+   e. "Commercial" means sold or licensed for payment, charging for
+      access or features, carrying paid advertising, part of a paid
+      product or service, or made, used or supplied by a business or by
+      a government or other public body in its work, even if free.
+      Education and research are also commercial when a business does
+      them for its own products or a paying client. A school or
+      university is not a business just because students pay fees, or a
+      public body just because the state runs or funds it. Donations,
+      grants and public funding do not by themselves make anything
+      commercial. Nor does passing on the models, alone or with the
+      Headshot Runtime, free to anyone, under this licence, whoever
+      does it.
+
+   f. "Another model" in clause 2(b) is any model that does not start
+      from any of the models' weights. One that does is a modified
+      version of the models, however much of it is retrained, and stays
+      under this licence. So converting, quantising, pruning or
+      fine-tuning the models for a permitted use is fine, and so is
+      measuring another model against them and publishing the scores.
+
+4. When you distribute the models, alone or inside software:
+
+   a. include this licence and copyright notice, with the models or in
+      the software's documentation or third-party notices;
+
+   b. credit them in the software with the words "Head tracking by
+      Headshot" and the address
+      https://github.com/itsloopyo/headshot-runtime, in its credits, about
+      screen or notices, or, if it has none of these, in its
+      documentation or on the page it is downloaded or sold from;
+
+   c. do not sublicense them or offer them on other terms. Everyone who
+      receives them is licensed directly by the copyright holder under
+      this licence. Your own terms, copy protection and store terms may
+      cover your software as a whole, and you need not let anyone take
+      the models out of it.
+
+5. If you break these terms, your rights under this licence end
+   automatically, and taking a new copy of the models does not give you
+   new rights. They are restored from then on if you stop the breach,
+   and fix what can still be fixed, before the copyright holder sends
+   you written notice of it, or within 30 days of the first such notice
+   you are ever sent. Written notice is an email to an address you
+   publish for your software or, if you publish none, a message through
+   the page it is published on.
+
+   You do not break this licence because someone else misuses what you
+   shared in keeping with it. Your rights ending does not affect anyone
+   else who keeps to it.
+
+6. Anything these terms do not allow needs the copyright holder's
+   agreement in writing. Asking is not enough. Get in touch:
+   itsloopyo at outlook.com
+
+7. This licence is governed by Scots law. Nothing in it excludes or
+   limits a liability or a right that the law does not allow to be
+   excluded or limited.
+
+8. THE MODELS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   MODELS OR THE USE OR OTHER DEALINGS IN THE MODELS.

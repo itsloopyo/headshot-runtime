@@ -1,0 +1,52 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://demo/demo.gd" id="1"]
+[ext_resource type="Script" path="res://addons/headshot/headshot_tracker.gd" id="2"]
+
+[sub_resource type="BoxMesh" id="box"]
+size = Vector3(0.4, 0.4, 0.4)
+
+[sub_resource type="StandardMaterial3D" id="near"]
+albedo_color = Color(0.85, 0.45, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="far"]
+albedo_color = Color(0.25, 0.5, 0.8, 1)
+
+[node name="Demo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Rig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)
+
+[node name="Pivot" type="Node3D" parent="Rig"]
+
+[node name="Camera" type="Camera3D" parent="Rig/Pivot"]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 2, 0)
+
+[node name="Near" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 0.6)
+mesh = SubResource("box")
+surface_material_override/0 = SubResource("near")
+
+[node name="Middle" type="MeshInstance3D" parent="."]
+mesh = SubResource("box")
+surface_material_override/0 = SubResource("far")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0, -1.5)
+mesh = SubResource("box")
+surface_material_override/0 = SubResource("near")
+
+[node name="HeadshotTracker" type="Node" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("2")
+target = NodePath("../Rig/Pivot")
+recenter_action = &"headshot_recenter"
+
+[node name="Status" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 800.0
+offset_bottom = 48.0
+text = "T turns head tracking on and off; R or the pad's Back button recenters."

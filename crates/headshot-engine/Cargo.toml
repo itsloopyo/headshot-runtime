@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-engine"
+description = "Headshot head tracking inside a game's own process: a polled C API (include/headshot_engine.h) over headshot-host, for the engine plugins"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Compiles tests/abi.c against the header, for the layout test (cargo test --features abi-check).
+abi-check = []
+# The camera is a recording (headshot-host's src/camera/replay.rs). Never in a release.
+replay = ["headshot-host/replay"]
+
+[dependencies]
+headshot = { path = "../headshot" }
+headshot-host = { path = "../headshot-host" }
+headshot-ort = { path = "../headshot-ort" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[build-dependencies]
+cc = "=1.10.0"

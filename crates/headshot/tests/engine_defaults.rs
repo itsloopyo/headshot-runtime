@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 itsloopyo
+
+//! The Godot, Unity and Unreal trackers' set-smoothing defaults, and the npm package README's example,
+//! are the runtime's WEBCAM_SMOOTHING: each is a copy written out by hand in another language.
+
+use headshot::output::WEBCAM_SMOOTHING;
+
+#[test]
+fn the_engine_packages_and_the_readme_state_the_runtime_s_hold_moves_and_after_hold() {
+    let (moves, after) = (WEBCAM_SMOOTHING.moves, WEBCAM_SMOOTHING.after_hold);
+    for (file, source, copy) in [
+        ("engines/godot/src/headshot_session.cpp", include_str!("../../../engines/godot/src/headshot_session.cpp"), format!("&HeadshotSession::set_smoothing, DEFVAL({moves:?}), DEFVAL({after:?}), DEFVAL(String())")),
+        (
+            "engines/unity/com.itsloopyo.headshot/Runtime/HeadshotSession.cs",
+            include_str!("../../../engines/unity/com.itsloopyo.headshot/Runtime/HeadshotSession.cs"),
+            format!("double holdMoves = {moves:?}, double afterHold = {after:?},"),
+        ),
+        (
+            "engines/unreal/Headshot/Source/Headshot/Public/HeadshotSession.h",
+            include_str!("../../../engines/unreal/Headshot/Source/Headshot/Public/HeadshotSession.h"),
+            format!("double HoldMoves = {moves:?}, double AfterHold = {after:?},"),
+        ),
+        ("packages/headshot/README.md", include_str!("../../../packages/headshot/README.md"), format!("amount: {:?}, holdMoves: {moves:?}, afterHold: {after:?},", WEBCAM_SMOOTHING.knob)),
+    ] {
+        assert!(source.contains(&copy), "{file} does not say {copy:?}");
+    }
+}
+
+/// The Godot, Unity and Unreal trackers' inspector starts for the field of view and the camera's
+/// tilt are the runtime's DEFAULT_FOV_DEG and camera_tilt::MEASURED_BY_DEFAULT.
+#[test]
+fn the_engine_trackers_start_at_the_runtime_s_field_of_view_and_camera_tilt() {
+    let fov = headshot::tracker::DEFAULT_FOV_DEG;
+    let tilt = headshot::camera_tilt::MEASURED_BY_DEFAULT;
+    for (file, source, copies) in [
+        (
+            "engines/godot/project/addons/headshot/headshot_tracker.gd",
+            include_str!("../../../engines/godot/project/addons/headshot/headshot_tracker.gd"),
+            [format!("var fov_deg := {fov:.1}:"), format!("var camera_tilt := {tilt}\n")],
+        ),
+        (
+            "engines/unity/com.itsloopyo.headshot/Runtime/HeadshotTracker.cs",
+            include_str!("../../../engines/unity/com.itsloopyo.headshot/Runtime/HeadshotTracker.cs"),
+            [format!("float fovDeg = {fov};"), format!("public bool cameraTilt = {tilt};")],
+        ),
+        (
+            "engines/unreal/Headshot/Source/Headshot/Public/HeadshotSubsystem.h",
+            include_str!("../../../engines/unreal/Headshot/Source/Headshot/Public/HeadshotSubsystem.h"),
+            [format!("float FovDeg = {fov};"), format!("bool bCameraTilt = {tilt};")],
+        ),
+    ] {
+        for copy in copies {
+            assert!(source.contains(&copy), "{file} does not say {copy:?}");
+        }
+    }
+}

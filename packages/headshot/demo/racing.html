@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 itsloopyo -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Headshot RC racing</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./demo.css">
+<style>
+  /* (A finger held on the buttons drives: it selects no text and scrolls nothing.) */
+  canvas, #top, #bottom, #pedals { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #pedals button { position: fixed; bottom: 18px; width: 70px; height: 70px; border-radius: 50%; touch-action: none; background: var(--glass); }
+  #pedals button.held { border-color: var(--amber); color: var(--amber); }
+  #steer-left { left: 16px; }
+  #steer-right { left: 98px; }
+  #gas { right: 16px; border-color: var(--amber); color: var(--amber); font-weight: 600; }
+  #brake { right: 98px; }
+  #pedals:not([hidden]) ~ #bottom { bottom: 100px; }
+  /* (A screen with no mouse has no keys to be told about.) */
+  @media (pointer: coarse) { #keys { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A model racing circuit on a table behind the screen"></canvas>
+<button id="menu" class="corner" hidden>Menu</button>
+<div id="pedals" hidden>
+  <button id="steer-left" aria-label="Steer left">&#9664;</button>
+  <button id="steer-right" aria-label="Steer right">&#9654;</button>
+  <button id="brake">Brake</button>
+  <button id="gas">Go</button>
+</div>
+<div id="top">
+<header><strong>Headshot</strong><span id="state">Not started.</span></header>
+<div id="hint" role="status" aria-hidden="true" hidden></div>
+</div>
+<div id="bottom">
+<div id="hud"><b id="lap"></b><span id="times"></span></div>
+</div>
+<section id="panel">
+  <h1>RC racing</h1>
+  <nav class="demos" aria-label="Demos" hidden><a href="./">Yard</a><a href="window.html">Window</a><a href="racing.html" aria-current="page">RC racing</a></nav>
+  <p class="about">A model car on a table behind the screen, seen from where you sit. Drive it with the keys, and move your head to follow it: rise to see over the flask, and duck to look in under the bridge of books.</p>
+  <label id="camera-pick" hidden>Camera <select id="camera"><option value="">The browser's default</option></select></label>
+  <div id="buttons">
+    <button id="start" class="main">Start camera to begin</button>
+    <button id="go" class="main" hidden>Race</button>
+    <button id="recenter" hidden>Recenter</button>
+    <button id="stop" hidden>Stop camera</button>
+    <button id="fullscreen">Full screen</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <p id="note" role="status" hidden></p>
+  <dl id="keys">
+    <div><dt><kbd>&#8593;</kbd><kbd>W</kbd></dt><dd>Go</dd></div>
+    <div><dt><kbd>&#8595;</kbd><kbd>S</kbd></dt><dd>Brake, reverse</dd></div>
+    <div><dt><kbd>&#8592;</kbd><kbd>&#8594;</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>Steer</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>Back on the track</dd></div>
+    <div><dt><kbd>Home</kbd></dt><dd>Recenter</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>This menu</dd></div>
+  </dl>
+  <p>The table is only as true as these numbers. Measure the lit part of the screen from side to side, and how far your eyes are from it. Full screen fills the screen with the view.</p>
+  <div id="fit">
+    <label>Screen width <input id="screen-cm" type="number" min="10" max="300" step="0.5" required> cm</label>
+    <label>Your distance <input id="distance-cm" type="number" min="20" max="300" step="1" required> cm</label>
+    <label>Camera's field of view <input id="fov" type="number" min="20" max="160" step="1" required> deg</label>
+  </div>
+  <div id="smoothing">
+    <label>Reads a frame <select id="pose-reads"><option value="four">4</option><option value="spread">6</option><option value="all">19</option></select></label>
+    <label>Smoothing <select id="filter"><option value="hold">Hold</option><option value="one-euro">One Euro</option><option value="accela">Accela</option><option value="steady">Steady</option><option value="off">Off</option></select></label>
+    <label id="amount-row">Amount <input id="amount" type="range" min="0" max="100" step="1"><output for="amount"></output></label>
+    <label class="hold-only">Move smoothing <input id="hold-moves" type="range" min="0" max="100" step="1"><output for="hold-moves"></output></label>
+    <label class="hold-only">After Hold <select id="after-filter"><option value="one-euro">One Euro</option><option value="accela">Accela</option></select></label>
+    <label class="hold-only">Amount after Hold <input id="after-hold" type="range" min="0" max="100" step="1"><output for="after-hold"></output></label>
+    <button id="smoothing-defaults" type="button">Defaults</button>
+  </div>
+  <p class="credit">Head tracking by Headshot, <a href="https://github.com/itsloopyo/headshot-runtime" target="_blank" rel="noopener">https://github.com/itsloopyo/headshot-runtime</a><br><a href="../dist/LICENSE" target="_blank" rel="noopener">Code licence</a> <a href="../dist/assets/models/headshot/LICENSE" target="_blank" rel="noopener">Model licence</a> <a href="../dist/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Third-party notices</a></p>
+</section>
+<script type="module" src="./racing.js"></script>
+</body>
+</html>

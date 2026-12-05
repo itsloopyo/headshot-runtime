@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 itsloopyo -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Headshot demo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./demo.css">
+<style>
+  /* (A finger held on the picture or its buttons plays the game: it selects no text, and during play it scrolls nothing.) */
+  canvas, #top, #bottom, #touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .playing canvas { touch-action: none; }
+  #pose { white-space: pre; }
+  #pose:empty { display: none; }
+  #hint.lesson { max-width: 34em; padding: 9px 16px; border-color: var(--amber); font-size: 17px; color: var(--ink); }
+  /* Where the gun points, in the picture the head looks at. */
+  #reticle { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; pointer-events: none; will-change: transform; }
+  #reticle svg { display: block; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 0 1.5px #000); }
+  #reticle circle { fill: var(--ink); stroke: none; }
+  #reticle .struck { stroke: var(--amber); stroke-width: 2.2; visibility: hidden; }
+  #reticle.struck .struck { visibility: visible; }
+  /* What a finger plays with: where the left thumb went down and how far it has pushed, and the buttons. */
+  #touch button { position: fixed; touch-action: none; background: var(--glass); }
+  #fire, #jump, #sights { border-radius: 50%; }
+  #fire { right: 16px; bottom: 56px; width: 76px; height: 76px; border-color: var(--amber); color: var(--amber); font-weight: 600; }
+  #jump { right: 104px; bottom: 50px; width: 58px; height: 58px; }
+  #sights { right: 26px; bottom: 144px; width: 58px; height: 58px; padding: 0; }
+  #sights.on { border-color: var(--amber); color: var(--amber); }
+  #menu { right: 10px; top: 10px; }
+  /* (The words along the top stop short of the Menu button.) */
+  #touch:not([hidden]) ~ #top { right: 84px; }
+  #stick { position: fixed; left: -46px; top: -46px; width: 92px; height: 92px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 50%; background: rgb(14 8 28 / 0.35); pointer-events: none; }
+  #stick i { position: absolute; left: 25px; top: 25px; width: 40px; height: 40px; border-radius: 50%; background: rgb(243 236 255 / 0.5); }
+  /* (A screen with no mouse has no keys to be told about.) */
+  @media (pointer: coarse) { #keys { display: none; } }
+  /* In a narrow box, as a phone held upright gives, the line along the top keeps to one line, so that what the
+     tutorial says under it ends above the buttons. The head's numbers wrap onto a row of their own above the
+     counts, and the buttons stand above both. */
+  @media (max-width: 540px) {
+    header { box-sizing: border-box; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #pose { min-width: 0; overflow: hidden; font-size: 11px; }
+    #fire { bottom: 110px; }
+    #jump { bottom: 104px; }
+    #sights { bottom: 198px; }
+  }
+  /* In a low box, as a phone on its side gives, the menu keeps to what starts it, and the buttons sit in a row,
+     where none of them reaches up to Menu. */
+  @media (max-height: 340px) {
+    #panel { padding: 12px 14px; }
+    #panel h1 { font-size: 16px; margin-bottom: 8px; }
+    #pose { display: none; }
+    #fire { bottom: 46px; width: 64px; height: 64px; }
+    #jump { right: 90px; bottom: 44px; width: 50px; height: 50px; }
+    #sights { right: 150px; bottom: 44px; width: 50px; height: 50px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="The yard, from the player's eye"></canvas>
+<div id="reticle" aria-hidden="true" hidden>
+  <svg viewBox="-14 -14 28 28"><path d="M0 -11V-5M0 5V11M-11 0H-5M5 0H11"/><circle r="1.2"/><path class="struck" d="M-10 -10L-5 -5M10 -10L5 -5M-10 10L-5 5M10 10L5 5"/></svg>
+</div>
+<div id="touch" hidden>
+  <div id="stick" hidden><i></i></div>
+  <button id="menu">Menu</button>
+  <button id="jump">Jump</button>
+  <button id="sights">Sights</button>
+  <button id="fire">Fire</button>
+</div>
+<div id="top">
+<header><strong>Headshot</strong><span id="state">Not started.</span></header>
+<div id="hint" role="status" aria-hidden="true" hidden></div>
+</div>
+<div id="bottom">
+<pre id="pose"></pre>
+<div id="hud"><b id="rounds"></b><span id="hits"></span></div>
+</div>
+<section id="panel">
+  <h1>Headshot head tracking demo</h1>
+  <nav class="demos" aria-label="Demos" hidden><a href="./" aria-current="page">Yard</a><a href="window.html">Window</a><a href="racing.html">RC racing</a></nav>
+  <label id="camera-pick" hidden>Camera <select id="camera"><option value="">The browser's default</option></select></label>
+  <!-- (First under the title, then what the page has to say: in a low box the menu scrolls, and what starts the demo must not be what scrolls away.) -->
+  <div id="buttons">
+    <button id="start" class="main">Start camera to begin</button>
+    <button id="play" class="main" hidden>Carry on</button>
+    <button id="lesson" hidden>Skip the tutorial</button>
+    <button id="recenter" hidden>Recenter</button>
+    <button id="stop" hidden>Stop camera</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <p id="last-run" hidden></p>
+  <p id="note" role="status" hidden></p>
+  <dl id="keys">
+    <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
+    <div><dt>Mouse</dt><dd>Aim</dd></div>
+    <div><dt>Left button</dt><dd>Fire</dd></div>
+    <div><dt>Right button</dt><dd>Sights, on and off</dd></div>
+    <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+    <div><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div>
+    <div><dt><kbd>C</kbd></dt><dd>Crouch</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>Reload</dd></div>
+    <div><dt><kbd>Home</kbd></dt><dd>Recenter</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>This menu</dd></div>
+  </dl>
+  <div id="settings">
+    <label>Aim speed <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+    <label><input id="sound" type="checkbox" checked> Sound</label>
+  </div>
+  <div id="smoothing">
+    <label>Reads a frame <select id="pose-reads"><option value="four">4</option><option value="spread">6</option><option value="all">19</option></select></label>
+    <label>Smoothing <select id="filter"><option value="hold">Hold</option><option value="one-euro">One Euro</option><option value="accela">Accela</option><option value="steady">Steady</option><option value="off">Off</option></select></label>
+    <label id="amount-row">Amount <input id="amount" type="range" min="0" max="100" step="1"><output for="amount"></output></label>
+    <label class="hold-only">Move smoothing <input id="hold-moves" type="range" min="0" max="100" step="1"><output for="hold-moves"></output></label>
+    <label class="hold-only">After Hold <select id="after-filter"><option value="one-euro">One Euro</option><option value="accela">Accela</option></select></label>
+    <label class="hold-only">Amount after Hold <input id="after-hold" type="range" min="0" max="100" step="1"><output for="after-hold"></output></label>
+    <button id="smoothing-defaults" type="button">Defaults</button>
+  </div>
+  <p class="credit">Head tracking by Headshot, <a href="https://github.com/itsloopyo/headshot-runtime" target="_blank" rel="noopener">https://github.com/itsloopyo/headshot-runtime</a><br><a href="../dist/LICENSE" target="_blank" rel="noopener">Code licence</a> <a href="../dist/assets/models/headshot/LICENSE" target="_blank" rel="noopener">Model licence</a> <a href="../dist/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Third-party notices</a></p>
+</section>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

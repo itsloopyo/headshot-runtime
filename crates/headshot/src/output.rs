@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 itsloopyo
+
+//! What a tracked pose goes through after the tracker: anchored
+//! at the eyes, taken relative to the centre ([`crate::calibration`]), then smoothed.
+
+use crate::calibration::{Calibration, Centre, Tick};
+use crate::hold::{Hold, HoldParams, Signals};
+use crate::pose::Pose;
+use crate::smoothing::{Engine, Smoother, SmoothingParams};
+
+/// The head-centre to eye offset the pose is anchored to, centimetres.
+pub const EYE_UP_CM: f64 = 3.5;
+pub const EYE_FORWARD_CM: f64 = 2.5;
+/// Every smoothing setting an [`Output`] runs with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Smoothing {
+    pub engine: Engine,
+    /// 0 lightest to 1 heaviest.
+    pub knob: f64,
+    /// How firmly Hold holds an axis the head is not moving while it moves another, 0 not at
+    /// all to 1 most.
+    pub moves: f64,
+    /// The filter run on what Hold gives: One Euro or Accela.
+    pub after_engine: Engine,
+    /// That filter's knob, 0 for none.
+    pub after_hold: f64,
+}
+
+/// The smoothing the Headshot trackers start with, and a host's unless it sets its own: Hold
+/// at 0.5, holding an axis the head is not moving at 0.5 while it moves another, with One
+/// Euro at 0.5 after it. The owner set this for the runtime and every consumer of it
+/// (2026-12-03, after Hold 0.1 / 0.2 with One Euro at 0.25 and Hold 1 / 1 with Accela after it).
+pub const WEBCAM_SMOOTHING: Smoothing = Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.5, after_engine: Engine::OneEuro, after_hold: 0.5 };
+
+/// How far the filter after Hold may be from Hold's pose on a still head before it is moved
+/// towards it: degrees of rotation, and centimetres on each axis of position. Inside it the
+/// filter is left to hide what is left of the pose net's noise. (With no band a still head's
+/// view stepped twice as far a frame on owner1.hcr.)
+pub const STOPPED_BAND_DEG: f64 = 0.5;
+pub const STOPPED_BAND_CM: f64 = 0.25;
+
+pub struct Output {
+    pub calibration: Calibration,
+    engine: Engine,
+    params: SmoothingParams,
+    smoother: Smoother,
+    hold_params: HoldParams,
+    hold: Hold,
+    after_hold: f64,
+    /// The filter run on what Hold gives: One Euro or Accela.
+    after_engine: Engine,
+    after_params: SmoothingParams,
+    after: Smoother,
+    closes_on_a_still_head: bool,
+}
+
+impl Output {
+    /// `knob` is the smoothing, 0 lightest to 1 heaviest; `moves` how firmly Hold holds an
+    /// axis the head is not moving while it moves another, 0 not at all to 1 most;
+    /// `after_hold` the knob of the filter run on what Hold gives (One Euro, unless
+    /// [`Output::set_after_engine`] makes it Accela; [`Output::with`] takes it whole), 0 for
+    /// none. Hold
+    /// passes a moving head through as read, and with it the net's noise.
+    pub fn new(centre: Option<Centre>, engine: Engine, knob: f64, moves: f64, after_hold: f64) -> Output {
+        let params = SmoothingParams::from_knob(knob);
+        let after_params = SmoothingParams::from_knob(after_hold);
+        Output {
+            calibration: Calibration::new(centre),
+            engine,
+            smoother: Smoother::new(&params),
+            params,
+            hold_params: HoldParams::new(knob, moves),
+            hold: Hold::default(),
+            after_hold,
+            after_engine: Engine::OneEuro,
+            after: Smoother::new(&after_params),
+            after_params,
+            closes_on_a_still_head: true,
+        }
+    }
+
+    /// An output running `smoothing`. Refuses a filter after Hold other than One Euro or Accela.
+    pub fn with(centre: Option<Centre>, smoothing: &Smoothing) -> Result<Output, String> {
+        let mut output = Output::new(centre, smoothing.engine, smoothing.knob, smoothing.moves, smoothing.after_hold);
+        output.set_after_engine(smoothing.after_engine)?;
+        Ok(output)
+    }
+
+    /// An output running [`WEBCAM_SMOOTHING`].
+    pub fn webcam_default() -> Output {
+        Output::with(None, &WEBCAM_SMOOTHING).expect("the default's filter after Hold is one Hold takes")
+    }
+
+    pub fn engine(&self) -> Engine {
+        self.engine
+    }
+
+    pub fn set_knobs(&mut self, knob: f64, moves: f64, after_hold: f64) {
+        self.params = SmoothingParams::from_knob(knob);
+        self.smoother.set(&self.params);
+        self.hold_params = HoldParams::new(knob, moves);
+        let was_off = self.after_hold == 0.0;
+        self.after_hold = after_hold;
+        self.after_params = SmoothingParams::from_knob(after_hold);
+        // Off, it was fed nothing: its state is from wherever the head was when it went off.
+        if was_off {
+            self.after.reset(&self.after_params);
+        } else {
+            self.after.set(&self.after_params);
+        }
+    }
+
+    /// Every smoothing setting at once, as a host asks for them: the engine, the filter after
+    /// Hold ([`Output::set_after_engine`]) and the knobs ([`Output::set_knobs`]).
+    pub fn set_smoothing(&mut self, engine: Engine, after_engine: Engine, knob: f64, moves: f64, after_hold: f64) -> Result<(), String> {
+        // (First, as it is the one that refuses: nothing is changed by a smoothing refused.)
+        self.set_after_engine(after_engine)?;
+        self.set_engine(engine);
+        self.set_knobs(knob, moves, after_hold);
+        Ok(())
+    }
+
+    /// Accela's and One Euro's parameters one by one, in place of those the knob set, and how far
+    /// One Euro's output is led, in seconds: for a host whose user sets each. Hold and the
+    /// filter after it keep the knob's. A later [`Output::set_knobs`] puts the knob's parameters
+    /// back, and leaves the lead.
+    pub fn set_filter_params(&mut self, params: SmoothingParams, lead_s: f64) {
+        self.params = params;
+        self.smoother.set(&self.params);
+        self.smoother.set_lead(lead_s);
+    }
+
+    pub fn after_engine(&self) -> Engine {
+        self.after_engine
+    }
+
+    /// Whether the filter after Hold is brought to Hold's pose once the head is still (see
+    /// [`Output::smooth`]); on unless turned off. Off suits poses whose stillness is told from
+    /// their own speed and not from a picture (ARKit's in a hand-held iPad): there a slow sway
+    /// counts as still, and the filter after Hold is what keeps it off the view.
+    pub fn set_closes_on_a_still_head(&mut self, on: bool) {
+        self.closes_on_a_still_head = on;
+    }
+
+    /// The filter run after Hold: One Euro or Accela. Changed, it starts again, as its state is
+    /// the other filter's. None other is taken.
+    pub fn set_after_engine(&mut self, engine: Engine) -> Result<(), String> {
+        if !matches!(engine, Engine::OneEuro | Engine::Accela) {
+            return Err(format!("the filter after Hold is one-euro or accela, not {engine:?}"));
+        }
+        if engine != self.after_engine {
+            self.after_engine = engine;
+            self.after.reset(&self.after_params);
+        }
+        Ok(())
+    }
+
+    /// The filter picked last ran on poses from before it was put aside, so both start again.
+    pub fn set_engine(&mut self, engine: Engine) {
+        if engine != self.engine {
+            self.engine = engine;
+            self.restart_filters();
+        }
+    }
+
+    /// Poses on another scale, such as at a new field of view: the centre goes and the
+    /// filters start again. A press not yet applied stands ([`Calibration::forget_centre`]).
+    pub fn restart(&mut self) {
+        self.calibration.forget_centre();
+        self.restart_filters();
+    }
+
+    /// Goes on from a centre kept from another session, in place of this one's: the filters
+    /// start again from it, as at a centre taken.
+    pub fn restore(&mut self, centre: Centre) {
+        self.calibration.restore(centre);
+        self.restart_filters();
+    }
+
+    /// The smoothing starts again, as at a centre taken: for poses centred elsewhere (ARKit's).
+    pub fn restart_filters(&mut self) {
+        self.smoother.reset(&self.params);
+        self.hold.reset();
+        self.after.reset(&self.after_params);
+    }
+
+    /// One pass at `now_ns`, with the tracker's pose if the frame was tracked and what the
+    /// tracker saw of the face's motion on it ([`crate::tracker::Tracker::signals`]). Returns
+    /// what happened to the centre and the pose to use, when there is one.
+    pub fn step(&mut self, tracked: Option<&Pose>, signals: Option<&Signals>, now_ns: i64) -> (Tick, Option<Pose>) {
+        let raw = tracked.map(|p| p.eye_anchored(EYE_UP_CM, EYE_FORWARD_CM));
+        let tick = self.calibration.tick(raw.as_ref(), now_ns);
+        if tick == Tick::Recentered {
+            self.restart_filters();
+        }
+        let out = raw.map(|raw| {
+            let calibrated = self.calibration.apply(&raw);
+            self.smooth(&calibrated, signals.expect("a tracked pose comes with its signals"))
+        });
+        (tick, out)
+    }
+
+    /// The smoothing alone, on a pose already centred, with what was seen of the face's motion
+    /// on its frame. (For a tracker that centres poses itself, as ARKit's does.)
+    ///
+    /// The filter after Hold smooths a moving head. Accela closes a small distance slowly, which
+    /// is how it hides noise: on the owner's seated recording (owner1.hcr) at its knob of 1 the
+    /// pose sent was over a degree from Hold's for 24 s of the 45 s the picture was still, and
+    /// took up to 2.8 s to come within a degree after a move ended. So once Hold takes the head
+    /// as still, what the filter gives is moved towards Hold's pose past
+    /// [`STOPPED_BAND_DEG`] and [`STOPPED_BAND_CM`], by the share of its own distance Hold
+    /// closed that frame: 5.5 s and 0.7 s on that recording, with the moving head and the still
+    /// one's steps as they were.
+    pub fn smooth(&mut self, calibrated: &Pose, signals: &Signals) -> Pose {
+        match self.engine {
+            Engine::Hold => {
+                let held = self.hold.filter(calibrated, signals, &self.hold_params);
+                let time = held.capture_ns as f64 / 1e9;
+                if self.after_hold == 0.0 {
+                    held
+                } else if self.hold.started_afresh() {
+                    // Hold starts again from the pose after a gap, which the filter after it
+                    // would read as a fast move and glide across; near the pitch pole Hold
+                    // passes the pose through whole, which smoothing each angle would undo.
+                    self.after.reset(&self.after_params);
+                    self.after.filter(&held, time, self.after_engine);
+                    held
+                } else {
+                    let smoothed = self.after.filter(&held, time, self.after_engine);
+                    match self.hold.still_follow() {
+                        share if share > 0.0 && self.closes_on_a_still_head => self.after.close(&held, share, STOPPED_BAND_DEG, STOPPED_BAND_CM, self.after_engine),
+                        _ => smoothed,
+                    }
+                }
+            }
+            // The tracker has steadied the pose already (Tracker::set_steadying).
+            Engine::Steady => *calibrated,
+            engine => self.smoother.filter(calibrated, calibrated.capture_ns as f64 / 1e9, engine),
+        }
+    }
+}
+
+/// Seconds a [`PoseFilter`]'s pose speed is averaged over, so that the noise of a still head does not read as a move:
+/// at 60 poses a second, half a millimetre or a tenth of a degree a frame is already 3 cm or 6 degrees a second, over
+/// where Hold takes the head to be still. (0.05 s let it through, and Hold seldom held.)
+pub const POSE_SPEED_S: f64 = 0.15;
+
+/// The smoothing for poses read and centred elsewhere, as ARKit's are: an [`Output`]'s, with
+/// still told from moving by the pose's own speed ([`Signals::from_pose_speed`]), since there is
+/// no picture to tell it by. It starts on [`WEBCAM_SMOOTHING`].
+pub struct PoseFilter {
+    output: Output,
+    last: Option<(i64, [f64; 6])>,
+    /// The fastest axis's speed, degrees (or centimetres) a second, averaged over [`POSE_SPEED_S`].
+    speed: f64,
+}
+
+impl PoseFilter {
+    pub fn new() -> PoseFilter {
+        let mut output = Output::webcam_default();
+        // A hand-held device's slow sway counts as still here, and the filter after Hold is
+        // what keeps it off the view.
+        output.set_closes_on_a_still_head(false);
+        PoseFilter { output, last: None, speed: 0.0 }
+    }
+
+    /// As [`Output::set_smoothing`]. Steady reads the Headshot tracker's picture, which these
+    /// poses do not come with, so it is refused.
+    pub fn set_smoothing(&mut self, smoothing: &Smoothing) -> Result<(), String> {
+        if smoothing.engine == Engine::Steady {
+            return Err("steady smooths the Headshot tracker's poses only: a pose filter takes off, accela, one-euro or hold".into());
+        }
+        self.output.set_smoothing(smoothing.engine, smoothing.after_engine, smoothing.knob, smoothing.moves, smoothing.after_hold)
+    }
+
+    /// Starts again from the next pose, as at a new centre.
+    pub fn reset(&mut self) {
+        self.output.restart_filters();
+        self.last = None;
+        self.speed = 0.0;
+    }
+
+    /// One pose, already centred, with its yaw, pitch and roll set.
+    pub fn filter(&mut self, pose: &Pose) -> Pose {
+        let axes = [pose.x, pose.y, pose.z, pose.yaw, pose.pitch, pose.roll];
+        if let Some((then, was)) = self.last {
+            let dt = (pose.capture_ns - then) as f64 * 1e-9;
+            if dt > 0.0 {
+                let fastest = (0..6).map(|i| if i >= 3 { crate::quat::wrap_deg(axes[i] - was[i]) } else { axes[i] - was[i] }.abs() / dt).fold(0.0, f64::max);
+                self.speed += (1.0 - (-dt / POSE_SPEED_S).exp()) * (fastest - self.speed);
+            }
+        }
+        self.last = Some((pose.capture_ns, axes));
+        self.output.smooth(pose, &Signals::from_pose_speed(self.speed))
+    }
+}
+
+impl Default for PoseFilter {
+    fn default() -> Self {
+        Self::new()
+    }
+}

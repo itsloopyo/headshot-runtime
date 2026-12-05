@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 itsloopyo */
+
+/* What the demo pages share: the colours, the words over the picture, the menu and its controls. */
+
+:root { color-scheme: dark; --ink: #f3ecff; --dim: #a99cc4; --amber: #ffb03c; --edge: #4a3a6e; --glass: rgb(14 8 28 / 0.82); }
+html, body { height: 100%; margin: 0; background: #070312; color: var(--ink); font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+header, #pose, #hud { padding: 5px 9px; border-radius: 6px; background: var(--glass); font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--dim); }
+/* The words over the picture, in a stack down from the top and one up from the bottom, so that a line which wraps
+   on a narrow screen pushes its neighbour along. */
+#top, #bottom { position: fixed; left: 10px; right: 10px; display: flex; gap: 8px; pointer-events: none; }
+#top > *, #bottom > * { margin: 0; }
+#top { top: 10px; flex-direction: column; align-items: flex-start; }
+#bottom { bottom: 10px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; }
+header strong { color: var(--amber); letter-spacing: 0.12em; text-transform: uppercase; margin-right: 10px; }
+#hud { margin-left: auto; font-size: 15px; color: var(--ink); }
+#hud span { color: var(--dim); margin-left: 14px; }
+#hint { align-self: center; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--glass); font-size: 13px; text-align: center; }
+#panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 28px)); max-height: calc(100% - 20px); overflow: auto; box-sizing: border-box; padding: 20px 22px; border: 1px solid var(--edge); border-radius: 10px; background: var(--glass); text-align: center; }
+#panel h1 { margin: 0 0 12px; font-size: 21px; line-height: 1.25; }
+#panel p { margin: 14px 0 0; color: var(--dim); }
+#panel #error { color: #ff8f9c; }
+#panel #last-run { color: #ff8f9c; font-size: 12px; white-space: pre-line; }
+#panel #note { color: var(--ink); }
+#panel p.credit { font-size: 12px; line-height: 1.6; }
+#panel p.credit a { color: var(--dim); margin: 0 5px; }
+#panel p.credit a:first-child { margin: 0; }
+#panel p.credit a:hover { color: var(--ink); }
+#error:empty { display: none; }
+button { font: inherit; color: var(--ink); background: #1b1230; border: 1px solid var(--edge); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--amber); }
+button:disabled { opacity: 0.55; cursor: default; }
+button.main { background: var(--amber); border-color: var(--amber); color: #1a0f02; font-weight: 600; padding: 9px 20px; }
+#camera-pick, #settings, #smoothing { display: flex; gap: 8px 18px; align-items: center; justify-content: center; flex-wrap: wrap; color: var(--dim); font-size: 13px; }
+#camera-pick { margin: 0 0 12px; }
+#settings { margin-top: 14px; }
+#smoothing { margin-top: 10px; }
+#settings label, #smoothing label { display: flex; gap: 8px; align-items: center; }
+#smoothing output { min-width: 3ch; text-align: right; color: var(--ink); }
+select { font: inherit; color: var(--ink); background: #1b1230; border: 1px solid var(--edge); border-radius: 6px; padding: 5px 8px; max-width: 100%; min-width: 0; }
+input { accent-color: var(--amber); }
+#buttons { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+#keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px 10px; margin: 14px 0; padding: 14px 0; border-block: 1px solid var(--edge); font-size: 13px; }
+#keys div { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+#keys dt { color: var(--ink); min-height: 22px; display: flex; gap: 3px; align-items: center; }
+#keys dd { margin: 0; color: var(--dim); }
+kbd { font: 11px/1 ui-monospace, Consolas, monospace; padding: 4px 6px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; background: #1b1230; }
+[hidden] { display: none !important; }
+
+/* The demos, along the top of each menu. */
+nav.demos { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 0 0 14px; font-size: 13px; }
+nav.demos a { color: var(--dim); text-decoration: none; padding: 4px 11px; border: 1px solid var(--edge); border-radius: 999px; }
+nav.demos a:hover { color: var(--ink); border-color: var(--amber); }
+nav.demos a[aria-current] { color: #1a0f02; background: var(--amber); border-color: var(--amber); }
+
+/* The window demos: the button that brings the menu back, the screen's size and the viewer's distance. */
+button.corner { position: fixed; right: 10px; top: 10px; background: var(--glass); }
+button.corner:not([hidden]) ~ #top { right: 84px; }
+#panel p.about { margin: 0 0 14px; }
+#fit { display: flex; gap: 8px 18px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 14px; color: var(--dim); font-size: 13px; }
+#fit label { display: flex; gap: 8px; align-items: center; }
+input[type=number] { font: inherit; width: 4.5em; color: var(--ink); background: #1b1230; border: 1px solid var(--edge); border-radius: 6px; padding: 4px 6px; }
+input[type=number]:invalid { border-color: #ff8f9c; }

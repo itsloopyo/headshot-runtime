@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 itsloopyo -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Headshot window</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./demo.css">
+<style>
+  #finds { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--edge); display: grid; gap: 4px; font-size: 13px; color: var(--dim); text-align: left; }
+  #finds li::before { content: '\25CB'; display: inline-block; width: 1.6em; color: var(--edge); }
+  #finds li.found { color: var(--ink); }
+  #finds li.found::before { content: '\25CF'; color: var(--amber); }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A room behind the screen, seen through it as through a window"></canvas>
+<button id="menu" class="corner" hidden>Menu</button>
+<div id="top">
+<header><strong>Headshot</strong><span id="state">Not started.</span></header>
+<div id="hint" role="status" aria-hidden="true" hidden></div>
+</div>
+<div id="bottom">
+<div id="hud"><b id="count"></b></div>
+</div>
+<section id="panel">
+  <h1>The window</h1>
+  <nav class="demos" aria-label="Demos" hidden><a href="./">Yard</a><a href="window.html" aria-current="page">Window</a><a href="racing.html">RC racing</a></nav>
+  <p class="about">The screen is a window into a room behind it. Move your head and the room moves as it would through glass: five lights are to be found in it, each by a different way of moving.</p>
+  <label id="camera-pick" hidden>Camera <select id="camera"><option value="">The browser's default</option></select></label>
+  <div id="buttons">
+    <button id="start" class="main">Start camera to begin</button>
+    <button id="go" class="main" hidden>Look through</button>
+    <button id="recenter" hidden>Recenter</button>
+    <button id="stop" hidden>Stop camera</button>
+    <button id="fullscreen">Full screen</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <p id="note" role="status" hidden></p>
+  <ul id="finds"></ul>
+  <dl id="keys">
+    <div><dt><kbd>Home</kbd></dt><dd>Recenter</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>This menu</dd></div>
+  </dl>
+  <p>The room is only as true as these numbers. Measure the lit part of the screen from side to side, and how far your eyes are from it. Full screen fills the screen with the window.</p>
+  <div id="fit">
+    <label>Screen width <input id="screen-cm" type="number" min="10" max="300" step="0.5" required> cm</label>
+    <label>Your distance <input id="distance-cm" type="number" min="20" max="300" step="1" required> cm</label>
+    <label>Camera's field of view <input id="fov" type="number" min="20" max="160" step="1" required> deg</label>
+  </div>
+  <div id="smoothing">
+    <label>Reads a frame <select id="pose-reads"><option value="four">4</option><option value="spread">6</option><option value="all">19</option></select></label>
+    <label>Smoothing <select id="filter"><option value="hold">Hold</option><option value="one-euro">One Euro</option><option value="accela">Accela</option><option value="steady">Steady</option><option value="off">Off</option></select></label>
+    <label id="amount-row">Amount <input id="amount" type="range" min="0" max="100" step="1"><output for="amount"></output></label>
+    <label class="hold-only">Move smoothing <input id="hold-moves" type="range" min="0" max="100" step="1"><output for="hold-moves"></output></label>
+    <label class="hold-only">After Hold <select id="after-filter"><option value="one-euro">One Euro</option><option value="accela">Accela</option></select></label>
+    <label class="hold-only">Amount after Hold <input id="after-hold" type="range" min="0" max="100" step="1"><output for="after-hold"></output></label>
+    <button id="smoothing-defaults" type="button">Defaults</button>
+  </div>
+  <p class="credit">Head tracking by Headshot, <a href="https://github.com/itsloopyo/headshot-runtime" target="_blank" rel="noopener">https://github.com/itsloopyo/headshot-runtime</a><br><a href="../dist/LICENSE" target="_blank" rel="noopener">Code licence</a> <a href="../dist/assets/models/headshot/LICENSE" target="_blank" rel="noopener">Model licence</a> <a href="../dist/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Third-party notices</a></p>
+</section>
+<script type="module" src="./window.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-jni"
+description = "The Headshot tracker for an Android app, through JNI"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+headshot = { path = "../headshot" }
+headshot-ort = { path = "../headshot-ort" }
+jni = { version = "=0.21.1", default-features = false }
+serde_json.workspace = true

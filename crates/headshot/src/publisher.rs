@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 itsloopyo
+
+//! What a host of the tracker keeps for its app between frames, and how a frame's pose becomes
+//! what the app is sent: a recenter asked for, a field of view asked for, a kept centre given,
+//! and the first pose from a new centre marked. The browser's tracker (crates/headshot-wasm),
+//! the native tracker (crates/headshot-native) and the Vision pipeline (crates/headshot-ffi)
+//! each run their frames through a [`Publisher`].
+
+use serde_json::{json, Value};
+
+use crate::calibration::{Centre, Tick};
+use crate::camera_tilt::CameraTilt;
+use crate::hold::Signals;
+use crate::kept::{read_kept, write_kept};
+use crate::output::Output;
+use crate::pose::Pose;
+use crate::smoothing::Engine;
+
+/// Older than this, a frame or pose is let go while fresher ones are coming: the head it shows is gone. (A frame is read
+/// in some 15 to 60 ms; a camera that hands over a frame later than this, or a tracker held up for longer, would put a
+/// head on the screen that is no longer there.) The view holds the last fresh pose instead, and the frames and poses
+/// let go are counted in the status (`late_frames`, `late_poses`). But when none has been fresh for as long (the
+/// machine held up: a camera late for seconds on a Mac short of memory was measured), each is used however old: a view
+/// that follows the head late is better than one that stops. (As the page does: packages/headshot/src/fresh.ts.)
+pub const STALE_NS: i64 = 300_000_000;
+
+/// When the last fresh frame or pose came, before any has: long enough ago that nothing is let go.
+pub const NEVER_FRESH: i64 = i64::MIN / 2;
+
+/// Whether what is `age_ns` old is let go, the last fresh one having come at `fresh_ns` (see [`STALE_NS`];
+/// [`NEVER_FRESH`] before any).
+pub fn let_go(age_ns: i64, now: i64, fresh_ns: i64) -> bool {
+    age_ns > STALE_NS && now - fresh_ns < STALE_NS
+}
+
+/// Fails for a field of view a line asks for that is not over 0 and under 180 degrees.
+pub fn check_fov(fov_deg: f64) -> Result<(), String> {
+    if fov_deg.is_finite() && fov_deg > 0.0 && fov_deg < 180.0 {
+        Ok(())
+    } else {
+        Err(format!("a field of view of {fov_deg} degrees: it is between 0 and 180"))
+    }
+}
+
+/// Fails for a smoothing amount, holdMoves or afterHold a host asks for that is not from 0 to 1 (NaN among them).
+pub fn check_smoothing(amount: f64, hold_moves: f64, after_hold: f64) -> Result<(), String> {
+    if [amount, hold_moves, after_hold].iter().all(|v| (0.0..=1.0).contains(v)) {
+        Ok(())
+    } else {
+        Err(String::from("a smoothing amount, holdMoves or afterHold that is not from 0 to 1"))
+    }
+}
+
+/// A pose as a frame line carries it.
+pub fn pose_json(p: &Pose, recentered: bool) -> Value {
+    json!({
+        "x": p.x, "y": p.y, "z": p.z, "yaw": p.yaw, "pitch": p.pitch, "roll": p.roll,
+        "qw": p.quat.w, "qx": p.quat.x, "qy": p.quat.y, "qz": p.quat.z,
+        "captureMs": p.capture_ns as f64 / 1e6, "recentered": recentered,
+    })
+}
+
+/// The `camera-tilt` line to the app, as the native tracker and the Vision pipeline write it: the camera measured, or why
+/// it was not (never an `error` line, at which the app stops tracking: tracking goes on unlevelled).
+pub fn camera_tilt_line(measured: Result<&CameraTilt, &str>) -> Value {
+    match measured {
+        Ok(tilt) => json!({
+            "type": "camera-tilt",
+            "rollDeg": tilt.roll_deg,
+            "pitchDeg": tilt.pitch_deg,
+            "fovDeg": tilt.fov_deg,
+            "rollSdDeg": tilt.roll_sd_deg,
+            "pitchSdDeg": tilt.pitch_sd_deg,
+            "logFocalSd": tilt.log_focal_sd,
+        }),
+        Err(why) => json!({ "type": "camera-tilt", "error": why }),
+    }
+}
+
+/// A frame's line to the app, as the native tracker and the Vision pipeline write it: `read`, whether the frame was read
+/// and its pose sent; `status`, the host's status object; `sent_ms`, the moment of writing on the host's clock, which the
+/// app puts on its own. `sentWallMs` is the same moment on the wall clock, which the app shares: by it the app knows how
+/// long the line took to come.
+pub fn frame_line(published: &Published, read: bool, tracking: bool, status: Value, sent_ms: f64) -> Value {
+    let pose = published.pose.map(|p| pose_json(&p, published.recentered));
+    let wall_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("the wall clock is after 1970").as_secs_f64() * 1000.0;
+    json!({ "type": "frame", "read": read, "pose": pose, "centre": published.centre(), "kept": published.kept, "tracking": tracking, "status": status, "sentMs": sent_ms, "sentWallMs": wall_ms })
+}
+
+/// What a frame came to for the app.
+pub struct Published {
+    pub tick: Tick,
+    /// The pose to send, centred and smoothed.
+    pub pose: Option<Pose>,
+    /// The centre taken at this frame, written to be given back in a later session.
+    pub kept: Option<String>,
+    /// The pose is the first from a centre taken or given.
+    pub recentered: bool,
+}
+
+impl Published {
+    /// What happened to the centre, as the app is told: "taken", "missed" or nothing.
+    pub fn centre(&self) -> Option<&'static str> {
+        match self.tick {
+            Tick::Nothing => None,
+            Tick::Recentered => Some("taken"),
+            Tick::Missed => Some("missed"),
+        }
+    }
+}
+
+/// A host's state between frames for its app, around the [`Output`] its poses go through.
+pub struct Publisher {
+    pub output: Output,
+    /// When a recenter was asked for, until a frame takes it.
+    press: Option<i64>,
+    /// A field of view asked for, taken up by the next frame, and the one last asked for.
+    fov: Option<f64>,
+    fov_asked: f64,
+    /// A kept centre given, taken up by the next frame, and whether the first pose from a new
+    /// centre (given, or taken with its pose let go as too old) is yet to be published.
+    restore: Option<Centre>,
+    restored: bool,
+    /// The centre was levelled anew since it was last written out: the next pose's line
+    /// carries it to keep.
+    rekeep: bool,
+    /// Poses let go as too old by the time they were read.
+    late_poses: u64,
+    /// When the last fresh pose was read, or [`NEVER_FRESH`] before any.
+    fresh_pose_ns: i64,
+}
+
+impl Publisher {
+    /// For a tracker at `fov_deg`, with the webcam trackers' smoothing.
+    pub fn new(fov_deg: f64) -> Publisher {
+        Publisher {
+            output: Output::webcam_default(),
+            press: None,
+            fov: None,
+            fov_asked: fov_deg,
+            restore: None,
+            restored: false,
+            rekeep: false,
+            late_poses: 0,
+            fresh_pose_ns: NEVER_FRESH,
+        }
+    }
+
+    /// Makes the next tracked frame the centre, if one comes within a quarter of a second of `at_ns`.
+    pub fn recenter(&mut self, at_ns: i64) {
+        self.press = Some(at_ns);
+    }
+
+    /// A field of view for the next frame on. The pose is on a new scale, so the centre goes.
+    pub fn ask_fov(&mut self, fov_deg: f64) {
+        self.fov = Some(fov_deg);
+        self.fov_asked = fov_deg;
+        // A kept centre is on the old scale: one not yet taken up is dropped, and the restart drops one that was.
+        self.restore = None;
+        self.restored = false;
+    }
+
+    /// A centre kept from an earlier session, taken up by the next frame in place of this
+    /// session's. It must have been taken at the field of view last asked for.
+    pub fn give_centre(&mut self, kept: &str) -> Result<(), String> {
+        self.restore = Some(read_kept(kept, self.fov_asked)?);
+        Ok(())
+    }
+
+    /// The camera as measured from a frame of it ([`crate::camera_tilt::measure`]), or None to
+    /// take it as level again. The centre there is levelled by it, and each one taken later;
+    /// a centre changed so is written out again with the next pose, for the app to keep.
+    pub fn set_camera_tilt(&mut self, tilt: Option<&CameraTilt>) {
+        self.set_camera_up(tilt.map(|t| t.up));
+    }
+
+    /// As [`Publisher::set_camera_tilt`], from the camera's up in its own axes (x right, y down,
+    /// z forward) however it is known: measured, from a device's gravity
+    /// ([`crate::camera_tilt::up_from_device_gravity`]), or turned with its frames.
+    pub fn set_camera_up(&mut self, up: Option<[f64; 3]>) {
+        if self.output.calibration.set_camera_up(up.map(crate::camera_tilt::up_in_tracker)) {
+            // (The pose moves for a head off the centre: the filters start from it, as at a centre taken.)
+            self.output.restart_filters();
+            self.rekeep = true;
+        }
+    }
+
+    /// The smoothing a line asks for by its names, each amount from 0 to 1.
+    pub fn set_line_smoothing(&mut self, filter: &str, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<&str>) -> Result<(), String> {
+        let (engine, after) = (Engine::from_name(filter)?, Engine::after_hold_from_name(after_hold_filter)?);
+        check_smoothing(amount, hold_moves, after_hold)?;
+        self.output.set_smoothing(engine, after, amount, hold_moves, after_hold).expect("after_hold_from_name gives only filters that run after Hold");
+        Ok(())
+    }
+
+    /// Before a frame is read: takes up a kept centre given, and returns the field of view
+    /// asked for since the last frame, which the host puts its tracker at (the centre and the
+    /// filters have restarted for it).
+    pub fn begin_frame(&mut self) -> Option<f64> {
+        let fov = self.fov.take();
+        if fov.is_some() {
+            self.output.restart();
+        }
+        if let Some(centre) = self.restore.take() {
+            self.output.restore(centre.clone());
+            self.restored = true;
+            // Levelled as it was taken up: the app is given the levelled one to keep.
+            self.rekeep |= self.output.calibration.centre() != Some(&centre);
+        }
+        fov
+    }
+
+    /// After the tracker has read a frame: the recenter asked for meanwhile is pressed, and the
+    /// tracked pose, with what the tracker saw of the face's motion, is centred and smoothed at
+    /// `now_ns`. `fov_deg` is the tracker's, which a centre taken is kept at.
+    pub fn publish(&mut self, tracked: Option<&Pose>, signals: Option<&Signals>, fov_deg: f64, now_ns: i64) -> Published {
+        if let Some(at) = self.press.take() {
+            self.output.calibration.press(at);
+        }
+        let (tick, pose) = self.output.step(tracked, signals, now_ns);
+        let kept = match (tick, self.output.calibration.centre()) {
+            (Tick::Recentered, Some(centre)) => Some(write_kept(centre, fov_deg)),
+            (_, Some(centre)) if self.rekeep && pose.is_some() => Some(write_kept(centre, fov_deg)),
+            _ => None,
+        };
+        if kept.is_some() {
+            self.rekeep = false;
+        }
+        // A centre taken supersedes one given and not yet drawn from.
+        let recentered = tick == Tick::Recentered || (pose.is_some() && self.restored);
+        if recentered && pose.is_some() {
+            self.restored = false;
+        }
+        Published { tick, pose, kept, recentered }
+    }
+
+    /// Lets the pose go, and counts it, when it is older than [`STALE_NS`] at `now_ns` while
+    /// fresher ones are coming (see [`let_go`]): the view holds the last one. Returns whether
+    /// it was let go.
+    pub fn let_go_late(&mut self, published: &mut Published, now_ns: i64) -> bool {
+        let Some(p) = &published.pose else { return false };
+        let age = now_ns - p.capture_ns;
+        if age <= STALE_NS {
+            self.fresh_pose_ns = now_ns;
+        }
+        if !let_go(age, now_ns, self.fresh_pose_ns) {
+            return false;
+        }
+        self.late_poses += 1;
+        // (The first pose from a new centre, let go: the next one sent is marked in its place. A field of view asked
+        // for meanwhile drops the centre at the next frame.)
+        self.restored |= published.recentered && self.fov.is_none();
+        published.pose = None;
+        true
+    }
+
+    /// Poses let go by [`Publisher::let_go_late`].
+    pub fn late_poses(&self) -> u64 {
+        self.late_poses
+    }
+}
