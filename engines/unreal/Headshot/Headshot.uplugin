@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 0,
-	"VersionName": "0.0.0",
+	"Version": 1,
+	"VersionName": "0.0.1",
 	"FriendlyName": "Headshot head tracking",
 	"Description": "Webcam head tracking inside the game: the player's head turns and leans the camera.",
 	"Category": "Input",

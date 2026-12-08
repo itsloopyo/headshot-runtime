@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "headshot"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-engine"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "cc",
  "headshot",
@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-ffi"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "headshot",
  "serde",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-host"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "cc",
  "headshot",
@@ -125,7 +125,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-jni"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "headshot",
  "headshot-ort",
@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-native"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "headshot",
  "headshot-host",
@@ -146,7 +146,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-ort"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "headshot",
  "ort",
@@ -155,11 +155,11 @@ dependencies = [
 
 [[package]]
 name = "headshot-posenet"
-version = "0.0.0"
+version = "0.0.1"
 
 [[package]]
 name = "headshot-v4l2"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "headshot",
  "libc",
@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "headshot-wasm"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "headshot",
  "js-sys",
