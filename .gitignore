@@ -21,6 +21,7 @@ packages/headshot/src/assets/headshot_posenet*
 swift/HeadshotARKit/build/
 swift/HeadshotARKit/HeadshotFFI.xcframework/
 swift/HeadshotARKit/.build/
+swift/HeadshotARKit/.swiftpm/
 android/build/
 # The Godot addon's built libraries, models and licences (pixi run -e native godot-addon), and Godot's own cache
 engines/godot/project/.godot/
