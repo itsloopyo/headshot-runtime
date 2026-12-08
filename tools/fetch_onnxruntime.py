@@ -13,7 +13,6 @@ runtime, which Windows does not include.
 """
 import hashlib
 import io
-import shutil
 import subprocess
 import sys
 import urllib.request
@@ -23,10 +22,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from native_bundle import this_platform  # noqa: E402
 
-VERSION = "1.26.0"
+VERSION = "1.32.0"
 # One package holds every platform's library.
 PACKAGE = f"https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/{VERSION}/microsoft.ml.onnxruntime.{VERSION}.nupkg"
-SHA256 = "50cc3772668f04b8373ad65a36793f94699bc4e818f6e691fc68f1578c38ce42"
+SHA256 = "a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db"
 # platform: (the library inside the package, the name it is shipped under)
 LIBRARIES = {
     "darwin-arm64": ("runtimes/osx-arm64/native/libonnxruntime.dylib", "libonnxruntime.dylib"),
@@ -58,11 +57,7 @@ def main() -> None:
     # A NuGet package is a zip.
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         lib, licence, notices = z.read(inside), z.read("LICENSE"), z.read("ThirdPartyNotices.txt")
-    if to.exists():
-        build = Path(__file__).resolve().parent.parent / "packages" / "headshot" / "build"
-        assert to.resolve().is_relative_to(build), f"{to} is not in {build}"
-        shutil.rmtree(to)
-    to.mkdir(parents=True)
+    to.mkdir(parents=True, exist_ok=True)
     target.write_bytes(lib)
     (to / "onnxruntime.LICENSE").write_bytes(licence)
     (to / "onnxruntime.ThirdPartyNotices.txt").write_bytes(notices)

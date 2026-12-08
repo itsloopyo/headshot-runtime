@@ -62,10 +62,18 @@ fn same_file(a: &Path, b: &Path) -> bool {
 /// Loads the runtime library the first time; later calls reuse it. ONNX Runtime has one
 /// environment in a process, which outlives every session: a later load from another library
 /// is refused, naming both, and a first load that failed is not tried again.
-/// Telemetry is turned off: ort turns it on unless told otherwise, and Microsoft's Windows
-/// build of the runtime then reports sessions and runs through Windows event tracing.
+/// Telemetry is turned off, both ways there are. Microsoft's builds from 1.29 send it over the
+/// network from their start, which only the environment variable stops, so it is set before the
+/// library loads. Their older Windows builds report through Windows event tracing, which ort
+/// turns on unless told otherwise.
 fn environment(lib: &Path) -> Result<&'static Environment, LoadError> {
-    let load = || ort::init_from(lib).map_err(|e| e.to_string())?.with_name("headshot").with_telemetry(false).build().map_err(|e| e.to_string());
+    let load = || {
+        // (Left alone where it is set: on Unix another thread may be reading the environment.)
+        if std::env::var_os("ORT_DISABLE_TELEMETRY").is_none_or(|v| v != "1") {
+            std::env::set_var("ORT_DISABLE_TELEMETRY", "1");
+        }
+        ort::init_from(lib).map_err(|e| e.to_string())?.with_name("headshot").with_telemetry(false).build().map_err(|e| e.to_string())
+    };
     let (first, env) = ENVIRONMENT.get_or_init(|| (lib.to_path_buf(), load()));
     let fail = |message: String| LoadError::Runtime { path: lib.to_path_buf(), message };
     if !same_file(first, lib) {

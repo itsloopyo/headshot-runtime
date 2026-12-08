@@ -63,8 +63,8 @@ rust = "1.92.*"
 python = "3.13.*"
 
 # The tools that write the Core ML nets the macOS trackers run (tools/coreml_models.py),
-# which check them on this Mac's Core ML (the camera tilt net's against ONNX Runtime's, at the
-# version the native tracker loads).
+# which check them on this Mac's Core ML (the camera tilt net's against ONNX Runtime's, at a
+# version before 1.29, whose official builds began sending telemetry).
 [feature.native.target.osx-arm64.dependencies]
 # (Rust's standard library for an iPhone or iPad, for ios-engine-lib, at rust's own version.)
 rust-std-aarch64-apple-ios = "1.92.*"
@@ -134,7 +134,7 @@ ios-engine-lib = "python -I tools/ios_engine.py"
 # For the release workflow: that as release/headshot-ios-<version>.zip.
 release-ios = { cmd = "python -I tools/release_assets.py --ios", depends-on = ["ios-engine-lib"] }
 # The Core ML nets (the pose net, the localizer and the landmark net), in headshot/ beside the tracker
-# with their licence (after ONNX Runtime's library, whose fetch empties the folder): it reads each net with its model on
+# with their licence: it reads each net with its model on
 # the Neural Engine, and on ONNX Runtime's CPU where it does not load. And in geocalib/ the
 # camera tilt net for the Vision tracker, with its own licence.
 native-coreml = { cmd = "python -I tools/coreml_models.py models packages/headshot/build/native/darwin-arm64", depends-on = ["native-onnxruntime"] }
@@ -151,8 +151,7 @@ c-library = { cmd = "python -I tools/c_library.py", depends-on = ["native-onnxru
 vision = "sh tools/vision.sh"
 vision-bench = { cmd = "packages/headshot/build/native/darwin-arm64/headshot-vision bench", depends-on = ["vision"] }
 # For the release workflow: native, the xcframework made from iOS libraries a Linux job built and
-# put in swift/HeadshotARKit/build, and the Vision tracker (after native, whose ONNX Runtime fetch
-# empties the folder).
+# put in swift/HeadshotARKit/build, and the Vision tracker.
 release-native = { cmd = "python -I tools/native_bundle.py && sh tools/xcframework.sh && sh tools/vision.sh", depends-on = ["native-onnxruntime", "native-build", "native-coreml", "native-test"] }
 [feature.native.target.osx-64.tasks]
 vision = "sh tools/vision.sh"

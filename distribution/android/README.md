@@ -21,7 +21,7 @@ centres, smooths, and gives a pose for each drawn frame. It needs Android 9 (API
 device.
 
 1. Add `jniLibs` to the app's `jniLibs` and the Kotlin sources to its sources.
-2. Depend on `com.microsoft.onnxruntime:onnxruntime-android`, 1.22 or later. ONNX Runtime is
+2. Depend on `com.microsoft.onnxruntime:onnxruntime-android`, 1.22 to 1.28 (from 1.29 it carries Microsoft's telemetry). ONNX Runtime is
    not in this zip.
 3. Put `models/headshot` in the app's assets as `headshot`, licence included.
 

@@ -53,7 +53,8 @@ dependencies {
 }
 ```
 
-Keep an `onnxruntime-android` the app already has if it is 1.22 or later. If the app has no Kotlin,
+Keep an `onnxruntime-android` the app already has if it is 1.22 or later. Do not add or move to 1.29 or
+later: Microsoft's builds from there carry telemetry. If the app has no Kotlin,
 apply `org.jetbrains.kotlin.android` at a version its Android Gradle plugin takes. From version 9
 that plugin compiles Kotlin itself, so add nothing, and add `headshot/kotlin` to
 `main.kotlin.srcDirs` instead. Set Kotlin's JVM target to Java's if the build says they differ.

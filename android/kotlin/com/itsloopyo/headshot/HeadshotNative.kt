@@ -3,6 +3,7 @@
 
 package com.itsloopyo.headshot
 
+import android.system.Os
 import java.nio.ByteBuffer
 
 /**
@@ -13,6 +14,8 @@ import java.nio.ByteBuffer
  */
 internal object HeadshotNative {
     init {
+        // Microsoft's builds of ONNX Runtime from 1.29 send telemetry unless this is set before they load.
+        Os.setenv("ORT_DISABLE_TELEMETRY", "1", true)
         // ONNX Runtime first: libheadshot_jni opens it by name, and finds the app's own copy.
         System.loadLibrary("onnxruntime")
         System.loadLibrary("headshot_jni")

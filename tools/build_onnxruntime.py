@@ -11,11 +11,10 @@ Runs on Windows only, with git, CMake and the C++ build tools of Visual Studio 2
 builds with the newest released one of those installed (2026 needs a CMake with its generator,
 which 4.2 has).
 
-The source is the commit Microsoft's NuGet package Microsoft.ML.OnnxRuntime 1.26.0 names as the
-one it was built from (its .nuspec's <repository commit>). github.com/microsoft/onnxruntime has
-answered 404 since 2026-11-17, so the commit is fetched from Intel's fork: git checks that the
-tree it gets is that commit's. The build fetches its own dependencies, each checked against the
-SHA-1 in the source's cmake/deps.txt. It takes an hour or more, and is done once per user on a
+The source is the commit Microsoft's NuGet package Microsoft.ML.OnnxRuntime 1.32.0 names as the
+one it was built from (its .nuspec's <repository commit>). Microsoft's telemetry, which a build
+includes from 1.29 unless told not to, is left out (--no_telemetry). The build
+fetches its own dependencies, each checked against the SHA-1 in the source's cmake/deps.txt. It takes an hour or more, and is done once per user on a
 machine, whatever checkout or worktree asks: the source, the build and the finished files go in
 %LOCALAPPDATA%/headshot/ort-<commit>, and a finished build there is copied, not redone (a CI job
 can cache that folder's `out`). A lock file there makes a second build wait for the first.
@@ -29,17 +28,19 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.26.0"
-COMMIT = "8c546c37b43caaca1fa25db430dab94b901cf277"
-REMOTE = "https://github.com/intel/onnxruntime.git"
+VERSION = "1.32.0"
+COMMIT = "fab30a46491a40f5e4c968b80e8a59acbbb91b53"
+REMOTE = "https://github.com/microsoft/onnxruntime.git"
 STAMP = f"{VERSION} static C runtime"
 # The finished files, by the names they are shipped under.
 FILES = ("onnxruntime.dll", "onnxruntime.LICENSE", "onnxruntime.ThirdPartyNotices.txt")
 # (Not needed for a CPU build, and some of their paths are past Windows' 260 characters.)
-SPARSE = ["/*", "!/onnxruntime/contrib_ops/cuda/", "!/onnxruntime/test/testdata/", "!/js/"]
+SPARSE = ["/*", "!/onnxruntime/test/testdata/", "!/js/"]
 GENERATORS = {"17": "Visual Studio 17 2022", "18": "Visual Studio 18 2026"}
 # The C runtime's DLLs: an import of any of them means a player needs the Visual C++ runtime.
 VC_RUNTIME = ("msvcp", "vcruntime", "concrt", "vccorlib")
+# What ONNX Runtime's telemetry sends through.
+HTTP = ("winhttp", "wininet")
 
 
 def git(source: Path, *args: str) -> None:
@@ -115,10 +116,11 @@ def generator() -> str:
     return GENERATORS[version.split(".")[0]]
 
 
-def vc_runtime(dll: Path) -> None:
-    needs = [name for name in imports(dll) if name.lower().startswith(VC_RUNTIME)]
-    if needs:
-        sys.exit(f"{dll} imports the Visual C++ runtime: {', '.join(needs)}")
+def check_imports(dll: Path) -> None:
+    for what, prefixes in (("the Visual C++ runtime", VC_RUNTIME), ("Windows' HTTP client, so it has telemetry in it", HTTP)):
+        needs = [name for name in imports(dll) if name.lower().startswith(prefixes)]
+        if needs:
+            sys.exit(f"{dll} imports {what}: {', '.join(needs)}")
 
 
 def build(cache: Path) -> None:
@@ -133,11 +135,11 @@ def build(cache: Path) -> None:
             # (Not -I: build.py imports its neighbours. The source is the pinned commit.)
             sys.executable, str(source / "tools" / "ci_build" / "build.py"),
             "--build_dir", str(build_dir), "--config", "Release", "--build_shared_lib", "--update", "--build",
-            "--parallel", "4", "--skip_tests", "--skip_submodule_sync", "--enable_msvc_static_runtime",
+            "--parallel", "4", "--skip_tests", "--skip_submodule_sync", "--no_telemetry", "--enable_msvc_static_runtime",
             "--compile_no_warning_as_error", "--cmake_generator", cmake_generator,
             "--cmake_extra_defines", "onnxruntime_BUILD_UNIT_TESTS=OFF", "CMAKE_POLICY_VERSION_MINIMUM=3.5",
         ], cwd=source, check=True)
-    vc_runtime(built)
+    check_imports(built)
     # (Filled beside out and renamed, so a copy stopped part way is never taken for a finished one.)
     partial = cache / "out.partial"
     partial.mkdir(exist_ok=True)
@@ -173,7 +175,7 @@ def main() -> None:
                     time.sleep(10)
             if not done.exists():
                 build(cache)
-    vc_runtime(done / "onnxruntime.dll")
+    check_imports(done / "onnxruntime.dll")
     # (Only the files written here are replaced: the folder holds others' too, such as the tracker.)
     to.mkdir(parents=True, exist_ok=True)
     for name in FILES:
