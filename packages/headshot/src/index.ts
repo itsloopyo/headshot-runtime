@@ -63,9 +63,9 @@ export interface PrepareOptions {
   poseReads?: PoseReads;
 }
 
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "one-euro"
- *  after it at an afterHold of 0.5. */
-export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.5, afterHoldFilter: 'one-euro' });
+/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.25, with "one-euro"
+ *  after it at an afterHold of 0.35. */
+export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'one-euro' });
 
 /** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
 export const DEFAULT_FOV_DEG = 56;
@@ -182,9 +182,9 @@ export interface HeadTracker {
    * The pose to draw on a frame shown at `nowMs` (performance.now()'s clock, by default now),
    * or null while no head is followed: before the first pose, after a camera frame that gave
    * none, and once stopped. The tracker reads a pose a few to 60 times a second; this carries
-   * the latest on at the head's speed to the moment drawn, up to 66 ms past its capture, except
-   * on an axis moving slower than between the two poses before, and eases the view toward that
-   * at 15 per second, so a screen drawn faster than the camera does not show each camera frame
+   * the latest on at the head's speed to the moment drawn, up to 90 ms past its capture, less
+   * on an axis that is slowing down, and eases the view toward that
+   * at 12 per second, so a screen drawn faster than the camera does not show each camera frame
    * as a step. Call it once for each frame drawn; a second call for
    * the same moment gives the same pose. `recentered` is true on the first pose drawn from a
    * new centre only.

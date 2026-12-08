@@ -9,7 +9,7 @@ const FIRST_ANGLE = 3;
 type Axes = Record<(typeof AXES)[number], number>;
 /** How far past its capture a pose is carried on at the head's speed. An axis slowing down is
  *  carried on less, or a quick stop is drawn past and swung back. */
-const PREDICT_MS = 66;
+const PREDICT_MS = 90;
 /** An axis that slowed by this much between two poses (degrees or centimetres a second) is not
  *  carried on at all, and one that slowed less is in proportion. Carried on all or nothing, a
  *  steady turn's noise switched it with every pose, and the view juddered. */
@@ -20,9 +20,10 @@ const BRAKE_PER_S = 20;
 const RELEASE_MS = 200;
 /** Two poses further apart than this say nothing of the head's speed (a dropped run of frames). */
 const SPEED_GAP_MS = 250;
-/** How quickly the view eases toward the pose carried on (per second). On a bench against an
- *  eye tracker, 15 took 21 to 25% off a moving head's shake against 25, for about 25 ms more lag. */
-const EASE_PER_S = 15;
+/** How quickly the view eases toward the pose carried on (per second). Chosen with PREDICT_MS and
+ *  DEFAULT_SMOOTHING: on four recordings at 15 Hz that the choice was not made on, they drew a
+ *  turn 5 to 26 ms sooner, and 13 to 28% less of its shake, than 15, 66 ms and the smoothing before. */
+const EASE_PER_S = 12;
 /** A frame drawn this long after the last is drawn where the head is, not eased toward it. */
 const EASE_GAP_MS = 250;
 

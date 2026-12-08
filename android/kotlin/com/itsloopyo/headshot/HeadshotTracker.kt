@@ -109,8 +109,8 @@ class HeadshotTracker private constructor(private var handle: Long) : AutoClosea
     data class Smoothing(
         val engine: Engine = Engine.HOLD,
         val knob: Double = 0.5,
-        val moves: Double = 0.5,
-        val afterHold: Double = 0.5,
+        val moves: Double = 0.25,
+        val afterHold: Double = 0.35,
         val afterHoldEngine: AfterHold = AfterHold.ONE_EURO,
     )
 

@@ -314,7 +314,7 @@ void HeadshotSession::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_opentrack_local_only", "local_only"), &HeadshotSession::set_opentrack_local_only);
     ClassDB::bind_method(D_METHOD("source"), &HeadshotSession::source);
     // (The runtime's own hold_moves and after_hold, WEBCAM_SMOOTHING in crates/headshot/src/output.rs.)
-    ClassDB::bind_method(D_METHOD("set_smoothing", "filter", "amount", "hold_moves", "after_hold", "after_hold_filter"), &HeadshotSession::set_smoothing, DEFVAL(0.5), DEFVAL(0.5), DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("set_smoothing", "filter", "amount", "hold_moves", "after_hold", "after_hold_filter"), &HeadshotSession::set_smoothing, DEFVAL(0.25), DEFVAL(0.35), DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("set_centre", "kept"), &HeadshotSession::set_centre);
     ClassDB::bind_method(D_METHOD("kept"), &HeadshotSession::kept);
 

@@ -330,7 +330,7 @@ namespace Itsloopyo.Headshot
 
         /// <summary>The smoothing: <paramref name="filter"/> "off", "accela", "one-euro", "steady" or "hold";
         /// the amounts from 0 to 1; <paramref name="afterHoldFilter"/> "one-euro", "accela" or null.</summary>
-        public void SetSmoothing(string filter, double amount, double holdMoves = 0.5, double afterHold = 0.5, string afterHoldFilter = null) =>
+        public void SetSmoothing(string filter, double amount, double holdMoves = 0.25, double afterHold = 0.35, string afterHoldFilter = null) =>
             Check(Native.headshot_session_set_smoothing(Handle, Native.Utf8(filter), amount, holdMoves, afterHold, Native.Utf8(afterHoldFilter)));
 
         public void SetCentre(string kept) => Check(Native.headshot_session_set_centre(Handle, Native.Utf8(kept)));

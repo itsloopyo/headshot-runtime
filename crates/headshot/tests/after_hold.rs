@@ -205,10 +205,10 @@ fn the_filter_after_hold_is_one_euro_or_accela() {
 }
 
 #[test]
-fn the_webcam_default_is_hold_at_a_half_with_one_euro_at_a_half_after() {
-    assert_eq!(WEBCAM_SMOOTHING, Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.5, after_engine: Engine::OneEuro, after_hold: 0.5 });
+fn the_webcam_default_is_hold_at_a_half_with_a_lighter_one_euro_after() {
+    assert_eq!(WEBCAM_SMOOTHING, Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.25, after_engine: Engine::OneEuro, after_hold: 0.35 });
     let mut default = Output::webcam_default();
-    let mut spelled = Output::new(None, Engine::Hold, 0.5, 0.5, 0.5);
+    let mut spelled = Output::new(None, Engine::Hold, 0.5, 0.25, 0.35);
     spelled.set_after_engine(Engine::OneEuro).unwrap();
     assert_eq!((default.engine(), default.after_engine()), (Engine::Hold, Engine::OneEuro));
     for k in 0..30 {
