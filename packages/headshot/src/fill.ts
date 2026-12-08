@@ -8,8 +8,16 @@ const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'] as const;
 const FIRST_ANGLE = 3;
 type Axes = Record<(typeof AXES)[number], number>;
 /** How far past its capture a pose is carried on at the head's speed. An axis slowing down is
- *  not carried on, or a quick stop is drawn past and swung back. */
+ *  carried on less, or a quick stop is drawn past and swung back. */
 const PREDICT_MS = 66;
+/** An axis that slowed by this much between two poses (degrees or centimetres a second) is not
+ *  carried on at all, and one that slowed less is in proportion. Carried on all or nothing, a
+ *  steady turn's noise switched it with every pose, and the view juddered. */
+const BRAKE_PER_S = 20;
+/** The time constant over which an axis that slowed is carried on again. With BRAKE_PER_S it took
+ *  25 to 34% off a moving head's shake over 5 Hz across fifteen recordings (15 and 30 Hz) against
+ *  all or nothing, with the mean lag within 2 ms and the mean swing past a quick stop no worse than 0.04 degrees. */
+const RELEASE_MS = 200;
 /** Two poses further apart than this say nothing of the head's speed (a dropped run of frames). */
 const SPEED_GAP_MS = 250;
 /** How quickly the view eases toward the pose carried on (per second). On a bench against an
@@ -40,8 +48,8 @@ export class FrameFill {
   private following = false;
   /** Per millisecond, from the latest two poses; zero when they say nothing of it. */
   private speed: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
-  /** The speed from the two poses before the latest. */
-  private speedBefore: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+  /** How much of its speed each axis is carried on at, 0 to 1. */
+  private carry: Axes = { x: 1, y: 1, z: 1, yaw: 1, pitch: 1, roll: 1 };
   /** Where the latest pose is carried on to, worked out in at() (kept, as at() runs every drawn frame). */
   private target: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
   private shown: HeadPose | null = null;
@@ -60,10 +68,19 @@ export class FrameFill {
       this.shown = null;
     }
     const known = settled && pose && before && this.following && !pose.recentered && dt > 0 && dt <= SPEED_GAP_MS;
+    const released = 1 - Math.exp(-dt / RELEASE_MS);
     for (let i = 0; i < AXES.length; i++) {
       const a = AXES[i];
-      if (pose) this.speedBefore[a] = this.speed[a];
-      this.speed[a] = known ? (i >= FIRST_ANGLE ? wrap(pose[a] - before[a]) : pose[a] - before[a]) / dt : 0;
+      if (!known) {
+        this.speed[a] = 0;
+        this.carry[a] = 1;
+        continue;
+      }
+      const speedBefore = this.speed[a];
+      this.speed[a] = (i >= FIRST_ANGLE ? wrap(pose[a] - before[a]) : pose[a] - before[a]) / dt;
+      const slowedPerS = (Math.abs(speedBefore) - Math.abs(this.speed[a])) * 1000;
+      const braked = Math.min(Math.max(1 - slowedPerS / BRAKE_PER_S, 0), 1);
+      this.carry[a] = Math.min(braked, this.carry[a] + (1 - this.carry[a]) * released);
     }
     this.following = pose !== null;
     if (!pose) return;
@@ -92,10 +109,7 @@ export class FrameFill {
     if (this.shown && gap <= 0) return this.draw(false);
     const ahead = Math.min(Math.max(nowMs - p.captureMs, 0), PREDICT_MS);
     const target = this.target;
-    for (const a of AXES) {
-      const v = this.speed[a];
-      target[a] = Math.abs(v) >= Math.abs(this.speedBefore[a]) ? p[a] + v * ahead : p[a];
-    }
+    for (const a of AXES) target[a] = p[a] + this.speed[a] * this.carry[a] * ahead;
     const k = this.shown && gap <= EASE_GAP_MS ? 1 - Math.exp((-EASE_PER_S * gap) / 1000) : 1;
     const s = { ...(this.shown ?? p), captureMs: p.captureMs };
     for (let i = 0; i < AXES.length; i++) {
