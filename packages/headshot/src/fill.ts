@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 itsloopyo
+
+import type { HeadPose } from './types.js';
+
+const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'] as const;
+/** AXES from here on are angles, which wrap. */
+const FIRST_ANGLE = 3;
+type Axes = Record<(typeof AXES)[number], number>;
+/** How far past its capture a pose is carried on at the head's speed. An axis slowing down is
+ *  not carried on, or a quick stop is drawn past and swung back. */
+const PREDICT_MS = 66;
+/** Two poses further apart than this say nothing of the head's speed (a dropped run of frames). */
+const SPEED_GAP_MS = 250;
+/** How quickly the view eases toward the pose carried on (per second). On a bench against an
+ *  eye tracker, 15 took 21 to 25% off a moving head's shake against 25, for about 25 ms more lag. */
+const EASE_PER_S = 15;
+/** A frame drawn this long after the last is drawn where the head is, not eased toward it. */
+const EASE_GAP_MS = 250;
+
+const wrap = (deg: number) => deg - 360 * Math.round(deg / 360);
+
+/** Sets `p`'s quaternion from its angles as the core's from_euler_yxz (crates/headshot/src/quat.rs) does, so the
+ *  two agree. */
+function setQuaternion(p: HeadPose): void {
+  const hy = (p.yaw * Math.PI) / 360, hx = (p.pitch * Math.PI) / 360, hz = (-p.roll * Math.PI) / 360;
+  const cy = Math.cos(hy), sy = Math.sin(hy), cx = Math.cos(hx), sx = Math.sin(hx), cz = Math.cos(hz), sz = Math.sin(hz);
+  const w = cy * cx * cz + sy * sx * sz, x = cy * sx * cz + sy * cx * sz, y = sy * cx * cz - cy * sx * sz, z = cy * cx * sz - sy * sx * cz;
+  const n = Math.hypot(w, x, y, z);
+  p.qw = w / n;
+  p.qx = x / n;
+  p.qy = y / n;
+  p.qz = z / n;
+}
+
+/** The poses drawn between camera frames: see HeadTracker.poseAt. */
+export class FrameFill {
+  private latest: HeadPose | null = null;
+  /** Whether the last camera frame read gave a pose. */
+  private following = false;
+  /** Per millisecond, from the latest two poses; zero when they say nothing of it. */
+  private speed: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+  /** The speed from the two poses before the latest. */
+  private speedBefore: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+  /** Where the latest pose is carried on to, worked out in at() (kept, as at() runs every drawn frame). */
+  private target: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+  private shown: HeadPose | null = null;
+  private shownAt = -Infinity;
+  /** A new centre came, and is yet to be drawn. */
+  private centredAfresh = false;
+  /** Poses still to come that are drawn as they are, without a speed or easing (see restart). */
+  private unsettled = 0;
+
+  take(pose: HeadPose | null): void {
+    const before = this.latest;
+    const dt = pose && before ? pose.captureMs - before.captureMs : 0;
+    const settled = this.unsettled === 0;
+    if (pose && !settled) {
+      this.unsettled--;
+      this.shown = null;
+    }
+    const known = settled && pose && before && this.following && !pose.recentered && dt > 0 && dt <= SPEED_GAP_MS;
+    for (let i = 0; i < AXES.length; i++) {
+      const a = AXES[i];
+      if (pose) this.speedBefore[a] = this.speed[a];
+      this.speed[a] = known ? (i >= FIRST_ANGLE ? wrap(pose[a] - before[a]) : pose[a] - before[a]) / dt : 0;
+    }
+    this.following = pose !== null;
+    if (!pose) return;
+    // A new centre is a jump in every pose to come: drawn at once, not eased across.
+    if (pose.recentered) {
+      this.shown = null;
+      this.centredAfresh = true;
+    }
+    this.latest = pose;
+  }
+
+  /** Poses on a new scale (a new field of view) from the next frame on. The frame being read
+   *  when it is asked may still come on the old one, so two poses are drawn as they come. */
+  restart(): void {
+    this.unsettled = 2;
+  }
+
+  at(nowMs: number): HeadPose | null {
+    const p = this.latest;
+    if (!p || !this.following) {
+      // (Kept, so a head found again is eased to from where the view was, not jumped to.)
+      if (this.shown && nowMs > this.shownAt) this.shownAt = nowMs;
+      return null;
+    }
+    const gap = nowMs - this.shownAt;
+    if (this.shown && gap <= 0) return this.draw(false);
+    const ahead = Math.min(Math.max(nowMs - p.captureMs, 0), PREDICT_MS);
+    const target = this.target;
+    for (const a of AXES) {
+      const v = this.speed[a];
+      target[a] = Math.abs(v) >= Math.abs(this.speedBefore[a]) ? p[a] + v * ahead : p[a];
+    }
+    const k = this.shown && gap <= EASE_GAP_MS ? 1 - Math.exp((-EASE_PER_S * gap) / 1000) : 1;
+    const s = { ...(this.shown ?? p), captureMs: p.captureMs };
+    for (let i = 0; i < AXES.length; i++) {
+      const a = AXES[i];
+      if (!this.shown) s[a] = target[a];
+      s[a] = i >= FIRST_ANGLE ? wrap(s[a] + wrap(target[a] - s[a]) * k) : s[a] + (target[a] - s[a]) * k;
+    }
+    this.shown = s;
+    this.shownAt = nowMs;
+    return this.draw(true);
+  }
+
+  private draw(fresh: boolean): HeadPose {
+    const recentered = fresh && this.centredAfresh;
+    if (fresh) this.centredAfresh = false;
+    const drawn = { ...this.shown!, recentered };
+    setQuaternion(drawn);
+    return drawn;
+  }
+
+  stop(): void {
+    this.latest = null;
+    this.following = false;
+  }
+}

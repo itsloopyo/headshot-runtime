@@ -1,0 +1,24 @@
+{
+  "name": "com.itsloopyo.headshot",
+  "version": "0.0.0",
+  "displayName": "Headshot head tracking",
+  "description": "Webcam head tracking inside the game: a HeadshotTracker component turns and leans the camera with the player's head.",
+  "unity": "2021.3",
+  "dependencies": {
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.xr": "1.0.0"
+  },
+  "author": {
+    "name": "itsloopyo"
+  },
+  "licensesUrl": "https://github.com/itsloopyo/headshot-runtime",
+  "samples": [
+    {
+      "displayName": "Demo",
+      "description": "A scene built in code: a camera rig with a head pivot, boxes to look past, T to turn tracking on and off, R to recenter.",
+      "path": "Samples~/Demo"
+    }
+  ]
+}

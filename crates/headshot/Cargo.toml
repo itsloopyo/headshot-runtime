@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot"
+description = "Head tracking with the Headshot models"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license = "MIT AND ISC"
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+# (float_roundtrip: a kept centre is read back at exactly the field of view it was written at.)
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thiserror.workspace = true
+

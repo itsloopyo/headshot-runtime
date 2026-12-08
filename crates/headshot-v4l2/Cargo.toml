@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-v4l2"
+description = "A webcam's brightness on Linux, through Video4Linux2: which cameras there are, one opened in the format the tracker wants, and its controls"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+# (Empty on any other system: see src/lib.rs.)
+[target.'cfg(all(target_os = "linux", target_pointer_width = "64", target_endian = "little"))'.dependencies]
+headshot = { path = "../headshot" }
+libc = "0.2"
+thiserror.workspace = true
+zune-jpeg = { version = "0.5", default-features = false, features = ["std", "x86", "neon"] }

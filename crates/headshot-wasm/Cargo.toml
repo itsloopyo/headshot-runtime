@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 itsloopyo
+
+[package]
+name = "headshot-wasm"
+description = "The Headshot tracker for JavaScript"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+headshot = { path = "../headshot" }
+js-sys = "=0.3.106"
+serde_json.workspace = true
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "=0.4.79"

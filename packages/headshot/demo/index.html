@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 itsloopyo -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Headshot demos</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./demo.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body data-demo="shooting">
+<canvas id="view" role="img" aria-label="The demo's picture, which moves with your head"></canvas>
+<!-- What is over the picture in one demo only has that demo's name in `data-for`. -->
+<div id="reticle" data-for="shooting" aria-hidden="true" hidden>
+  <svg viewBox="-14 -14 28 28"><path d="M0 -11V-5M0 5V11M-11 0H-5M5 0H11"/><circle r="1.2"/><path class="struck" d="M-10 -10L-5 -5M10 -10L5 -5M-10 10L-5 5M10 10L5 5"/></svg>
+</div>
+<div id="stick" hidden><i></i></div>
+<div id="touch">
+  <div data-for="shooting">
+    <button id="jump">Jump</button>
+    <button id="sights">Sights</button>
+    <button id="fire">Fire</button>
+  </div>
+  <div data-for="driving">
+    <button id="steer-left" aria-label="Steer left">&#9664;</button>
+    <button id="steer-right" aria-label="Steer right">&#9654;</button>
+    <button id="brake">Brake</button>
+    <button id="gas">Go</button>
+  </div>
+</div>
+<div id="lock"></div>
+<button id="menu" hidden>Menu</button>
+<div id="top">
+<header><strong>Headshot</strong><span id="state">Not started.</span></header>
+<div id="hint" role="status" aria-hidden="true" hidden></div>
+</div>
+<div id="bottom">
+<pre id="pose"></pre>
+<div class="hud" data-for="shooting"><b id="rounds"></b><span id="hits"></span></div>
+<div class="hud" data-for="driving"><b id="lap"></b><span id="times"></span></div>
+</div>
+<p id="loading">Loading...</p>
+<section id="panel">
+  <nav class="demos" aria-label="Demos"><a href="#shooting">Shooting</a><a href="#driving">Driving</a></nav>
+  <div data-for="shooting">
+    <h1>Shooting</h1>
+    <p class="about">Aim with the mouse and look with your head. Lean to peek out from behind cover.</p>
+  </div>
+  <div data-for="driving">
+    <h1>Driving</h1>
+    <p class="about">Turn your head to look into the corners and check your mirrors. Lean to see past the pillar.</p>
+  </div>
+  <label id="camera-pick" hidden>Camera <select id="camera"><option value="">Default</option></select></label>
+  <!-- (Near the top, then what the page has to say: in a low box the menu scrolls, and what starts the demo must not be what scrolls away.) -->
+  <div id="buttons">
+    <button id="start" class="main" disabled>Loading...</button>
+    <button id="play" class="main" hidden>Play</button>
+    <button id="second" hidden></button>
+    <button id="recenter" hidden>Recenter</button>
+    <button id="stop" hidden>Stop camera</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <p id="last-run" hidden></p>
+  <p id="note" role="status" hidden></p>
+  <dl class="keys">
+    <div data-for="shooting"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
+    <div data-for="shooting"><dt>Mouse</dt><dd>Aim</dd></div>
+    <div data-for="shooting"><dt>Left button</dt><dd>Fire</dd></div>
+    <div data-for="shooting"><dt>Right button</dt><dd>Sights on/off</dd></div>
+    <div data-for="shooting"><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+    <div data-for="shooting"><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div>
+    <div data-for="shooting"><dt><kbd>C</kbd></dt><dd>Crouch</dd></div>
+    <div data-for="shooting"><dt><kbd>R</kbd></dt><dd>Reload</dd></div>
+    <div data-for="driving"><dt><kbd>&#8593;</kbd><kbd>W</kbd></dt><dd>Go</dd></div>
+    <div data-for="driving"><dt><kbd>&#8595;</kbd><kbd>S</kbd></dt><dd>Brake, reverse</dd></div>
+    <div data-for="driving"><dt><kbd>&#8592;</kbd><kbd>&#8594;</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>Steer</dd></div>
+    <div data-for="driving"><dt><kbd>R</kbd></dt><dd>Reset car</dd></div>
+    <div><dt><kbd>Home</kbd></dt><dd>Recenter</dd></div>
+    <div><dt><kbd>1</kbd><kbd>2</kbd></dt><dd>Switch demo</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>This menu</dd></div>
+  </dl>
+  <div class="settings">
+    <label data-for="shooting">Aim speed <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+    <label><input id="sound" type="checkbox" checked> Sound</label>
+    <label>Camera field of view <input id="fov" type="number" min="20" max="160" step="1" required> deg</label>
+  </div>
+  <div id="smoothing" class="settings">
+    <label>Reads a frame <select id="pose-reads"><option value="four">4</option><option value="spread">6</option><option value="all">19</option></select></label>
+    <label>Smoothing <select id="filter"><option value="hold">Hold</option><option value="one-euro">One Euro</option><option value="accela">Accela</option><option value="steady">Steady</option><option value="off">Off</option></select></label>
+    <label id="amount-row">Amount <input id="amount" type="range" min="0" max="100" step="1"><output for="amount"></output></label>
+    <label class="hold-only">Move smoothing <input id="hold-moves" type="range" min="0" max="100" step="1"><output for="hold-moves"></output></label>
+    <label class="hold-only">After Hold <select id="after-filter"><option value="one-euro">One Euro</option><option value="accela">Accela</option></select></label>
+    <label class="hold-only">Amount after Hold <input id="after-hold" type="range" min="0" max="100" step="1"><output for="after-hold"></output></label>
+    <button id="smoothing-defaults" type="button">Defaults</button>
+  </div>
+  <p class="credit">Head tracking by Headshot, <a href="https://github.com/itsloopyo/headshot-runtime" target="_blank" rel="noopener">https://github.com/itsloopyo/headshot-runtime</a><br><a href="../dist/LICENSE" target="_blank" rel="noopener">Code licence</a> <a href="../dist/assets/models/headshot/LICENSE" target="_blank" rel="noopener">Model licence</a> <a href="../dist/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Third-party notices</a></p>
+</section>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

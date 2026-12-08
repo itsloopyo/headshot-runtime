@@ -1,0 +1,29 @@
+name: build
+
+# Prose alone does not build, except the README: engine_defaults.rs holds its smoothing line to the code.
+# (Later patterns win, so README.md is taken back in after **.md is left out. ** does not match a name
+# that starts with a dot, so .github and the root's dotfiles are named.)
+on:
+  push:
+    branches: [main]
+    paths: ['**', '.*', '.*/**', '!**.md', '!docs/**', '!LICENSE', 'README.md']
+  pull_request:
+    paths: ['**', '.*', '.*/**', '!**.md', '!docs/**', '!LICENSE', 'README.md']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: prefix-dev/setup-pixi@f00437f565399d418b0acc85936d12c1fb668347 # v0.10.1
+        with:
+          pixi-version: v0.70.1
+          locked: true
+      - run: pixi run package

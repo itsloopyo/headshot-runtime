@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 itsloopyo */
+
+:root { color-scheme: dark; --ink: #f2f0ea; --dim: #b3b0a6; --accent: #f0a63a; --edge: rgb(255 255 255 / 0.2); --glass: rgb(20 21 22 / 0.8); --key: rgb(255 255 255 / 0.08); --bad: #ff9a8f; }
+html, body { height: 100%; margin: 0; background: #101112; color: var(--ink); font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+/* What belongs to one demo shows in that demo. */
+body[data-demo=shooting] [data-for]:not([data-for~=shooting]), body[data-demo=driving] [data-for]:not([data-for~=driving]) { display: none !important; }
+
+/* The words over the picture, in a stack down from the top and one up from the bottom, so that a line which wraps
+   on a narrow screen pushes its neighbour along. */
+#top, #bottom { position: fixed; left: 10px; right: 10px; display: flex; gap: 8px; pointer-events: none; }
+#top > *, #bottom > * { margin: 0; }
+#top { top: 10px; flex-direction: column; align-items: flex-start; }
+#bottom { bottom: 10px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; }
+header, #pose, .hud { padding: 5px 9px; border-radius: 6px; background: var(--glass); font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--dim); }
+header strong { color: var(--accent); margin-right: 10px; }
+#pose { white-space: pre; }
+#pose:empty { display: none; }
+.hud { margin-left: auto !important; font-size: 15px; color: var(--ink); }
+.hud span { color: var(--dim); margin-left: 14px; }
+.hud span:empty { display: none; }
+#hint { align-self: center; max-width: 34em; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--glass); font-size: 13px; text-align: center; }
+#hint.lesson { padding: 9px 16px; border-color: var(--accent); font-size: 17px; color: var(--ink); }
+/* Where the package's lock-on screen goes: over the picture, and under the Menu button. */
+#lock { position: fixed; inset: 0; isolation: isolate; pointer-events: none; }
+.locking #reticle, .locking #touch, .locking #stick, .locking .hud, .locking #loading { display: none; }
+#loading { position: fixed; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; color: var(--dim); }
+
+#panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 28px)); max-height: calc(100% - 20px); overflow: auto; box-sizing: border-box; padding: 20px 22px; border: 1px solid var(--edge); border-radius: 10px; background: var(--glass); text-align: center; }
+#panel h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
+#panel p { margin: 14px 0 0; color: var(--dim); }
+#panel p.about { margin: 0 0 14px; text-wrap: balance; }
+#panel #error, #panel #last-run { color: var(--bad); }
+#panel #last-run { font-size: 12px; white-space: pre-line; }
+#panel #note { color: var(--ink); }
+#panel p.credit { font-size: 12px; line-height: 1.6; }
+#panel p.credit a { color: var(--dim); margin: 0 5px; }
+#panel p.credit a:first-child { margin: 0; }
+#panel p.credit a:hover { color: var(--ink); }
+#error:empty { display: none; }
+nav.demos { display: flex; gap: 4px; margin: 0 0 16px; padding: 4px; border-radius: 9px; background: var(--key); }
+nav.demos a { flex: 1; padding: 7px 8px; border-radius: 6px; color: var(--dim); text-decoration: none; white-space: nowrap; }
+nav.demos a:hover { color: var(--ink); }
+nav.demos a[aria-current] { color: #1c1203; background: var(--accent); font-weight: 600; }
+
+button, select, input[type=number] { font: inherit; color: var(--ink); background: #2a2b2c; border: 1px solid var(--edge); border-radius: 6px; }
+button { padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.55; cursor: default; }
+button.main { background: var(--accent); border-color: var(--accent); color: #1c1203; font-weight: 600; padding: 9px 20px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+select { padding: 5px 8px; max-width: 100%; min-width: 0; }
+input { accent-color: var(--accent); }
+input[type=number] { width: 4.5em; padding: 4px 6px; }
+input[type=number]:invalid { border-color: var(--bad); }
+#buttons { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+#camera-pick, .settings { display: flex; gap: 8px 18px; align-items: center; justify-content: center; flex-wrap: wrap; color: var(--dim); font-size: 13px; }
+#camera-pick { margin: 0 0 12px; }
+.settings { margin-top: 12px; }
+.settings label { display: flex; gap: 8px; align-items: center; }
+.settings output { min-width: 3ch; text-align: right; color: var(--ink); }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px 10px; margin: 16px 0; padding: 14px 0; border-block: 1px solid var(--edge); font-size: 13px; }
+.keys div { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.keys dt { min-height: 22px; display: flex; gap: 3px; align-items: center; }
+.keys dd { margin: 0; color: var(--dim); }
+kbd { font: 11px/1 ui-monospace, Consolas, monospace; padding: 4px 6px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; background: var(--key); }
+
+/* Where the gun points, in the picture the head looks at. */
+#reticle { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; pointer-events: none; will-change: transform; }
+#reticle svg { display: block; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; filter: drop-shadow(0 0 1.5px #000); }
+#reticle circle { fill: #fff; stroke: none; }
+#reticle .struck { stroke: #ff4a32; stroke-width: 2.4; visibility: hidden; }
+#reticle.struck .struck { visibility: visible; }
+
+/* What a finger plays with: where the left thumb went down and how far it has pushed, and the buttons. A finger held
+   on the picture or its buttons plays: it selects no text, and during play it scrolls nothing. */
+canvas, #top, #bottom, #touch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.playing canvas { touch-action: none; }
+body:not(.playing) #touch, body:not(.by-finger) #touch { display: none; }
+#touch button { position: fixed; padding: 0; border-radius: 50%; touch-action: none; background: var(--glass); }
+#touch button.on { border-color: var(--accent); color: var(--accent); }
+#fire { right: 16px; bottom: 56px; width: 76px; height: 76px; border-color: var(--accent) !important; color: var(--accent); font-weight: 600; }
+#jump { right: 104px; bottom: 50px; width: 58px; height: 58px; }
+#sights { right: 26px; bottom: 144px; width: 58px; height: 58px; }
+#steer-left, #steer-right, #brake, #gas { bottom: 56px; width: 70px; height: 70px; }
+#steer-left { left: 16px; }
+#steer-right { left: 98px; }
+#gas { right: 16px; border-color: var(--accent) !important; color: var(--accent); font-weight: 600; }
+#brake { right: 98px; }
+#menu { position: fixed; right: 10px; top: 10px; background: var(--glass); }
+#menu:not([hidden]) ~ #top { right: 84px; }
+#stick { position: fixed; left: -46px; top: -46px; width: 92px; height: 92px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 50%; background: rgb(0 0 0 / 0.3); pointer-events: none; }
+#stick i { position: absolute; left: 25px; top: 25px; width: 40px; height: 40px; border-radius: 50%; background: rgb(255 255 255 / 0.5); }
+/* (A screen with no mouse has no keys to be told about.) */
+@media (pointer: coarse) { .keys { display: none; } }
+/* In a narrow box, as a phone held upright gives, the line along the top keeps to one line, so that what is said
+   under it ends above the buttons. The head's numbers wrap onto a row of their own above the counts, and the buttons
+   stand above both. */
+@media (max-width: 540px) {
+  header { box-sizing: border-box; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #pose { min-width: 0; overflow: hidden; font-size: 11px; }
+  #fire, #steer-left, #steer-right, #brake, #gas { bottom: 110px; }
+  #jump { bottom: 104px; }
+  #sights { bottom: 198px; }
+}
+/* In a low box, as a phone on its side gives, the menu keeps to what starts it, and the buttons sit in a row, where
+   none of them reaches up to Menu. */
+@media (max-height: 340px) {
+  #panel { padding: 10px 14px; }
+  #panel h1 { display: none; }
+  #panel p.about { margin-bottom: 8px; font-size: 13px; }
+  nav.demos { margin-bottom: 8px; }
+  nav.demos a { padding: 4px 8px; }
+  #pose { display: none; }
+  #fire { bottom: 46px; width: 64px; height: 64px; }
+  #jump { right: 90px; bottom: 44px; width: 50px; height: 50px; }
+  #sights { right: 150px; bottom: 44px; width: 50px; height: 50px; }
+}

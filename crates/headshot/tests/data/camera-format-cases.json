@@ -1,0 +1,236 @@
+{
+  "about": "Which format headshot-runtime's choose_format (crates/headshot/src/camera.rs) picks from each list, under the rule in packages/headshot/src/camera-format.json. Each format is [width, height, fps], and camera names whose minimum size applies. Every port of the rule is held to these.",
+  "cases": [
+    {
+      "name": "a faster format is chosen over a larger one",
+      "camera": "webcam",
+      "formats": [
+        [1920, 1080, 30],
+        [1280, 720, 60],
+        [640, 480, 60]
+      ],
+      "chosen": [1280, 720, 60]
+    },
+    {
+      "name": "59.94 fps counts as 60",
+      "camera": "webcam",
+      "formats": [
+        [1920, 1080, 30],
+        [1280, 720, 59.94],
+        [640, 480, 60]
+      ],
+      "chosen": [1280, 720, 59.94]
+    },
+    {
+      "name": "a rate past the tracker's does not cost size",
+      "camera": "webcam",
+      "formats": [
+        [1280, 720, 60],
+        [640, 480, 120]
+      ],
+      "chosen": [1280, 720, 60]
+    },
+    {
+      "name": "at one size the rate nearest the tracker's is chosen",
+      "camera": "webcam",
+      "formats": [
+        [640, 480, 60],
+        [640, 480, 120]
+      ],
+      "chosen": [640, 480, 60]
+    },
+    {
+      "name": "at one size a rate past the tracker's beats a slower one",
+      "camera": "webcam",
+      "formats": [
+        [640, 480, 30],
+        [640, 480, 120]
+      ],
+      "chosen": [640, 480, 120]
+    },
+    {
+      "name": "a tiny picture is not chosen for its rate",
+      "camera": "webcam",
+      "formats": [
+        [1280, 720, 30],
+        [320, 240, 60]
+      ],
+      "chosen": [1280, 720, 30]
+    },
+    {
+      "name": "with nothing of the minimum size, the fastest small picture is chosen",
+      "camera": "webcam",
+      "formats": [
+        [320, 240, 60],
+        [160, 120, 30]
+      ],
+      "chosen": [320, 240, 60]
+    },
+    {
+      "name": "a large picture under the usable rate does not shut out a small one",
+      "camera": "webcam",
+      "formats": [
+        [1280, 720, 5],
+        [320, 240, 30]
+      ],
+      "chosen": [320, 240, 30]
+    },
+    {
+      "name": "a usable large picture shuts out a faster small one",
+      "camera": "webcam",
+      "formats": [
+        [1280, 720, 5],
+        [640, 480, 30],
+        [320, 240, 60]
+      ],
+      "chosen": [640, 480, 30]
+    },
+    {
+      "name": "at one rate the size closest to the target at or under it is chosen",
+      "camera": "webcam",
+      "formats": [
+        [1920, 1080, 30],
+        [1440, 1080, 30],
+        [1280, 720, 30],
+        [1280, 720, 15]
+      ],
+      "chosen": [1440, 1080, 30]
+    },
+    {
+      "name": "with every size over the target, the smallest is chosen",
+      "camera": "webcam",
+      "formats": [
+        [1920, 1080, 30],
+        [2560, 1440, 30]
+      ],
+      "chosen": [1920, 1080, 30]
+    },
+    {
+      "name": "of two sizes with the same area, the earlier in the list is chosen",
+      "camera": "webcam",
+      "formats": [
+        [1600, 900, 30],
+        [1200, 1200, 30]
+      ],
+      "chosen": [1600, 900, 30]
+    },
+    {
+      "name": "of two sizes with the same area, the earlier in the list is chosen, either way round",
+      "camera": "webcam",
+      "formats": [
+        [1200, 1200, 30],
+        [1600, 900, 30]
+      ],
+      "chosen": [1200, 1200, 30]
+    },
+    {
+      "name": "Microsoft LifeCam Studio, as Windows lists it",
+      "camera": "webcam",
+      "formats": [
+        [640, 480, 30],
+        [640, 480, 20],
+        [640, 480, 15],
+        [640, 480, 10],
+        [640, 480, 7.5],
+        [960, 544, 20],
+        [960, 544, 15],
+        [960, 544, 10],
+        [960, 544, 7.5],
+        [800, 448, 30],
+        [800, 448, 20],
+        [800, 448, 15],
+        [800, 448, 10],
+        [800, 448, 7.5],
+        [640, 360, 30],
+        [640, 360, 20],
+        [640, 360, 15],
+        [640, 360, 10],
+        [640, 360, 7.5],
+        [424, 240, 30],
+        [424, 240, 20],
+        [424, 240, 15],
+        [424, 240, 10],
+        [424, 240, 7.5],
+        [352, 288, 30],
+        [352, 288, 20],
+        [352, 288, 15],
+        [352, 288, 10],
+        [352, 288, 7.5],
+        [320, 240, 30],
+        [320, 240, 20],
+        [320, 240, 15],
+        [320, 240, 10],
+        [320, 240, 7.5],
+        [800, 600, 20],
+        [800, 600, 15],
+        [800, 600, 10],
+        [800, 600, 7.5],
+        [176, 144, 30],
+        [176, 144, 20],
+        [176, 144, 15],
+        [176, 144, 10],
+        [176, 144, 7.5],
+        [160, 120, 30],
+        [160, 120, 20],
+        [160, 120, 15],
+        [160, 120, 10],
+        [160, 120, 7.5],
+        [1920, 1080, 30],
+        [1920, 1080, 20],
+        [1920, 1080, 15],
+        [1920, 1080, 10],
+        [1920, 1080, 7.5],
+        [1280, 720, 30],
+        [1280, 720, 20],
+        [1280, 720, 15],
+        [1280, 720, 10],
+        [1280, 720, 7.5]
+      ],
+      "chosen": [1280, 720, 30]
+    },
+    {
+      "name": "a phone passes over a picture under its minimum for the rate",
+      "camera": "phone",
+      "formats": [
+        [1440, 1080, 30],
+        [640, 480, 60]
+      ],
+      "chosen": [1440, 1080, 30]
+    },
+    {
+      "name": "a webcam takes the rate from the same list",
+      "camera": "webcam",
+      "formats": [
+        [1440, 1080, 30],
+        [640, 480, 60]
+      ],
+      "chosen": [640, 480, 60]
+    },
+    {
+      "name": "a phone takes 60 at its minimum over 30 at the target",
+      "camera": "phone",
+      "formats": [
+        [1440, 1080, 30],
+        [1280, 720, 60],
+        [640, 480, 60]
+      ],
+      "chosen": [1280, 720, 60]
+    },
+    {
+      "name": "a phone with nothing usable at its minimum takes the fastest smaller picture",
+      "camera": "phone",
+      "formats": [
+        [1280, 720, 15],
+        [960, 720, 30],
+        [640, 480, 60]
+      ],
+      "chosen": [640, 480, 60]
+    },
+    {
+      "name": "a camera with no formats has none to choose",
+      "camera": "webcam",
+      "formats": [],
+      "chosen": null
+    }
+  ]
+}
