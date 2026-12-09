@@ -10,7 +10,7 @@ localizer and the landmark net, which the lane reads one at a time, with a batch
 pose batches are crates/headshot-host/src/coreml.rs's BATCHES. The macOS tracker runs them
 through Core ML itself (crates/headshot-host/src/coreml.m) and falls back to ONNX Runtime's
 CPU where they do not load. The iOS engine library
-reads them too, and the tilt programs below, compiled by tools/ios_engine.py. They are written into <out dir>/headshot, with the Headshot Model
+reads them too, compiled by tools/ios_engine.py. They are written into <out dir>/headshot, with the Headshot Model
 Licence (<models dir>/headshot/LICENSE) beside them.
 
     python -I tools/coreml_models.py <models dir> <out dir>

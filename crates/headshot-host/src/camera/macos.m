@@ -146,6 +146,8 @@ char *hs_cameras(void) {
 @property(nonatomic, assign) BOOL stopped;
 /// Why iOS took the camera, if it has.
 @property(atomic, copy) NSString *taken;
+/// How far clockwise the last frame given was turned, in degrees.
+@property(atomic, assign) double frameTurn;
 #endif
 @property(nonatomic, assign) hs_frame_fn onFrame;
 @property(nonatomic, assign) hs_ended_fn onEnded;
@@ -176,6 +178,10 @@ char *hs_cameras(void) {
     // late: the tracker lets go of frames too old to show the head as it is.)
     int64_t age_ns = isfinite(age) && age > 0 ? (int64_t)(fmin(age, 3600) * 1e9) : 0;
     if (CVPixelBufferLockBaseAddress(pixels, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) return;
+#if TARGET_OS_IPHONE
+    // (Before the frame is given, so that the turn read after it is the frame's or a later one's.)
+    self.frameTurn = connection.videoRotationAngle;
+#endif
     BOOL planar = CVPixelBufferIsPlanar(pixels);
     const uint8_t *luma = planar ? CVPixelBufferGetBaseAddressOfPlane(pixels, 0) : NULL;
     if (luma) {
@@ -400,6 +406,18 @@ char *hs_start(void *handle, size_t i, hs_frame_fn onFrame, hs_ended_fn onEnded,
         }
     }
 }
+
+#if TARGET_OS_IPHONE
+/// How far clockwise the camera's frames are turned upright, in degrees: the last frame given's turn.
+double hs_turn(void *handle) {
+    return ((__bridge HSCamera *)handle).frameTurn;
+}
+
+/// 1 for a camera on the screen's side of the device.
+int hs_front(void *handle) {
+    return ((__bridge HSCamera *)handle).device.position == AVCaptureDevicePositionFront;
+}
+#endif
 
 /// Stops the camera and lets it go. No callback is made once this returns.
 void hs_close(void *handle) {

@@ -208,6 +208,41 @@ pub fn up_from_device_gravity(gravity: [f64; 3], screen_angle_deg: f64) -> Optio
     Some([-xs, -ys, u[2]])
 }
 
+/// One g, in m/s².
+pub const STANDARD_GRAVITY: f64 = 9.80665;
+
+/// As [`up_from_device_gravity`], from Core Motion's gravity (`CMDeviceMotion.gravity`): on the
+/// same device axes, but in g and pointing down, toward the ground (lying face up it reads
+/// (0, 0, -1)).
+pub fn up_from_core_motion_gravity(gravity_g: [f64; 3], screen_angle_deg: f64) -> Option<[f64; 3]> {
+    up_from_device_gravity(gravity_g.map(|v| -v * STANDARD_GRAVITY), screen_angle_deg)
+}
+
+/// Gravity's share in the screen's plane under which a device is taken as lying too flat to say
+/// which way up it is held.
+pub const PLAIN_TURN_LEAST_IN_PLANE: f64 = 0.7;
+/// How far from a quarter turn gravity in the screen's plane may point for a device to be taken
+/// as plainly held at that quarter turn, in degrees.
+pub const PLAIN_TURN_MOST_OFF_DEG: f64 = 20.0;
+
+/// The screen angle (as [`up_from_device_gravity`] takes it: 0, 90, 180 or 270) a device is
+/// plainly held at, by Core Motion's gravity: its top up 0, turned a quarter counterclockwise
+/// (its top to the left) 90. None for a device lying near flat or held near a diagonal, where
+/// which way up it is held is not plain.
+pub fn plain_turn_from_core_motion_gravity(gravity_g: [f64; 3]) -> Option<f64> {
+    let up = gravity_g.map(|v| -v);
+    let n = up.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let in_plane = up[0].hypot(up[1]);
+    if n == 0.0 || in_plane < PLAIN_TURN_LEAST_IN_PLANE * n {
+        return None;
+    }
+    // (Up along the device's +y is 0, along +x is 90: the device's right edge is up once it is turned a quarter
+    // counterclockwise.)
+    let angle = f64::atan2(up[0], up[1]).to_degrees().rem_euclid(360.0);
+    let quarter = (angle / 90.0).round() * 90.0;
+    ((angle - quarter).abs() <= PLAIN_TURN_MOST_OFF_DEG).then_some(quarter.rem_euclid(360.0))
+}
+
 /// Frames longer than this to their short side are not measured (the input would grow with it).
 pub const TILT_MOST_ASPECT: f64 = 3.0;
 /// A fit whose diagonal field of view is outside this, in degrees, is no camera's.
@@ -809,6 +844,67 @@ mod tests {
         assert!((rolled[0] + r.sin()).abs() < 1e-12 && (rolled[1] + r.cos()).abs() < 1e-12, "{rolled:?}");
         assert!((roll_pitch_from_up(rolled).0.to_degrees() - 10.0).abs() < 1e-9);
         assert_eq!(up_from_device_gravity([0.0, 0.0, 0.5], 0.0), None, "a free fall is no gravity");
+    }
+
+    fn assert_up(got: [f64; 3], want: [f64; 3], what: &str) {
+        assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-9), "{what}: up {got:?}, not {want:?}");
+    }
+
+    #[test]
+    fn core_motion_gravity_levels_a_camera_held_upright_on_either_side_and_upside_down() {
+        // (Core Motion's gravity points at the ground, in g: upright it reads (0, -1, 0).)
+        for (gravity, turn, what) in [
+            ([0.0, -1.0, 0.0], 0.0, "upright"),
+            ([-1.0, 0.0, 0.0], 90.0, "its top to the left"),
+            ([0.0, 1.0, 0.0], 180.0, "upside down"),
+            ([1.0, 0.0, 0.0], 270.0, "its top to the right"),
+        ] {
+            assert_eq!(plain_turn_from_core_motion_gravity(gravity), Some(turn), "{what}");
+            assert_up(up_from_core_motion_gravity(gravity, turn).unwrap(), [0.0, -1.0, 0.0], what);
+        }
+    }
+
+    #[test]
+    fn core_motion_gravity_of_a_device_tipped_back_pitches_the_camera_up_however_it_is_held() {
+        let back = 25f64.to_radians();
+        let (c, s) = (back.cos(), back.sin());
+        // Tipped back, the screen faces up a little: gravity gains -z on the device's axes.
+        for (gravity, what) in [([0.0, -c, -s], "upright"), ([-c, 0.0, -s], "its top to the left"), ([c, 0.0, -s], "its top to the right")] {
+            let turn = plain_turn_from_core_motion_gravity(gravity).expect(what);
+            let (roll, pitch) = roll_pitch_from_up(up_from_core_motion_gravity(gravity, turn).unwrap());
+            assert!(roll.abs() < 1e-9 && (pitch.to_degrees() - 25.0).abs() < 1e-9, "{what}: roll {roll}, pitch {}", pitch.to_degrees());
+        }
+        // Lying face up, the camera looks straight up.
+        let (_, pitch) = roll_pitch_from_up(up_from_core_motion_gravity([0.0, 0.0, -1.0], 0.0).unwrap());
+        assert!((pitch.to_degrees() - 90.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn core_motion_gravity_is_the_browsers_turned_round_and_in_g() {
+        let r = 10f64.to_radians();
+        // (Lying face up the browser reads +z and Core Motion -z; held upright, +y and -y.)
+        assert_eq!(up_from_core_motion_gravity([0.0, 0.0, -1.0], 0.0), up_from_device_gravity([0.0, 0.0, STANDARD_GRAVITY], 0.0));
+        assert_eq!(up_from_core_motion_gravity([0.0, -1.0, 0.0], 90.0), up_from_device_gravity([0.0, STANDARD_GRAVITY, 0.0], 90.0));
+        // Upright, its top leant 10 degrees to the left: the camera is rolled +10 degrees, as the browser's test has it.
+        let (roll, _) = roll_pitch_from_up(up_from_core_motion_gravity([-r.sin(), -r.cos(), 0.0], 0.0).unwrap());
+        assert!((roll.to_degrees() - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_turn_is_plain_only_off_the_diagonals_and_off_the_flat() {
+        let at = |deg: f64, flat_deg: f64| {
+            let (a, f) = (deg.to_radians(), flat_deg.to_radians());
+            // Up at `deg` in the screen's plane (0 the device's top), tipped `flat_deg` toward lying face up.
+            [-(a.sin() * f.cos()), -(a.cos() * f.cos()), -f.sin()]
+        };
+        assert_eq!(plain_turn_from_core_motion_gravity(at(15.0, 0.0)), Some(0.0));
+        assert_eq!(plain_turn_from_core_motion_gravity(at(-18.0, 0.0)), Some(0.0));
+        assert_eq!(plain_turn_from_core_motion_gravity(at(105.0, 40.0)), Some(90.0));
+        assert_eq!(plain_turn_from_core_motion_gravity(at(255.0, 0.0)), Some(270.0));
+        assert_eq!(plain_turn_from_core_motion_gravity(at(45.0, 0.0)), None, "a diagonal");
+        assert_eq!(plain_turn_from_core_motion_gravity(at(115.0, 0.0)), None, "nearer a diagonal than a quarter");
+        assert_eq!(plain_turn_from_core_motion_gravity(at(0.0, 50.0)), None, "near flat");
+        assert_eq!(plain_turn_from_core_motion_gravity([0.0, 0.0, 0.0]), None, "no gravity");
     }
 
     #[test]

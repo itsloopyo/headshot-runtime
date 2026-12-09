@@ -5,9 +5,7 @@
 // writes them) with a fixed batch, read on the Neural Engine. A model has one float input,
 // (batch, channels, height, width), and the float outputs it is opened for, each (batch, width):
 // the pose net's "input" and "pos_size" (batch, 3) and "quat" (batch, 4), the localizer's "x"
-// and "logit_box" (1, 5), the landmark net's "input" and "visibility" (1, 68). On iOS the camera
-// tilt net too, whose outputs are planes ("up_field" is (1, 2, height, width)): each is taken as
-// (batch, width) with every value of a read in its width, row after row.
+// and "logit_box" (1, 5), the landmark net's "input" and "visibility" (1, 68).
 
 #import <CoreML/CoreML.h>
 #import <Foundation/Foundation.h>

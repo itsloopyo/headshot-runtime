@@ -219,16 +219,10 @@ impl LocalizerNets for LaneNets {
     }
 }
 
-/// The camera tilt net: on ONNX Runtime's CPU, on two threads.
+/// The camera tilt net: on ONNX Runtime's CPU, on two threads. (On iOS the tilt is the device's: see crate::gravity.)
 #[cfg(not(target_os = "ios"))]
 pub fn tilt_net(config: &crate::Config) -> Result<headshot_ort::TiltSession, String> {
     headshot_ort::TiltSession::load(&config.files, 2).map_err(|e| e.to_string())
-}
-
-/// The camera tilt net: on Core ML, loaded with the first frame it measures.
-#[cfg(target_os = "ios")]
-pub fn tilt_net(config: &crate::Config) -> Result<crate::coreml::CoreMlTilt, String> {
-    Ok(crate::coreml::CoreMlTilt::new(&config.coreml, config.backend))
 }
 
 #[cfg(test)]

@@ -3,14 +3,15 @@
 """Builds the engine library (crates/headshot-engine) for an iPhone or iPad app to embed, into target/ios-engine/headshot:
 
     HeadshotEngine.framework    the library, with headshot_engine.h and a module map
-    nets/                       the Core ML nets (tools/coreml_models.py's), compiled: headshot/ and geocalib/, each with its licence
+    nets/                       the Core ML nets (tools/coreml_models.py's), compiled, in headshot/ with their licence
     licenses/                   this repository's, the models', the third-party notices and every crate's
     version.txt
 
     python -I tools/ios_engine.py
 
-There is no ONNX Runtime in it: on iOS every net reads on Core ML. The framework is not signed, which Xcode does as it
-embeds it, and is for a device, not the simulator.
+There is no ONNX Runtime in it: on iOS every net reads on Core ML. There is no camera tilt net either: on iOS the
+camera's tilt is the device's, from its gravity (crates/headshot-host/src/gravity.rs). The framework is not signed, which
+Xcode does as it embeds it, and is for a device, not the simulator.
 
 On an Apple silicon Mac with Xcode (pixi run -e native ios-engine-lib).
 """
@@ -74,21 +75,19 @@ def main() -> None:
     packages = PACKAGE.parent / "packages"
     fresh(packages, PACKAGE.parent)
     run(sys.executable, "-I", ROOT / "tools" / "coreml_models.py", ROOT / "models", packages)
-    for folder in ("headshot", "geocalib"):
-        to = PACKAGE / "nets" / folder
-        to.mkdir(parents=True)
-        shutil.copy2(packages / folder / "LICENSE", to / "LICENSE")
-        for net in sorted((packages / folder).glob("*.mlpackage")):
-            run("xcrun", "coremlcompiler", "compile", net, to, "--platform", "ios", "--deployment-target", LEAST_IOS)
-            if not (to / f"{net.stem}.mlmodelc").is_dir():
-                sys.exit(f"ios_engine: coremlcompiler left no {net.stem}.mlmodelc in {to}")
+    to = PACKAGE / "nets" / "headshot"
+    to.mkdir(parents=True)
+    shutil.copy2(packages / "headshot" / "LICENSE", to / "LICENSE")
+    for net in sorted((packages / "headshot").glob("*.mlpackage")):
+        run("xcrun", "coremlcompiler", "compile", net, to, "--platform", "ios", "--deployment-target", LEAST_IOS)
+        if not (to / f"{net.stem}.mlmodelc").is_dir():
+            sys.exit(f"ios_engine: coremlcompiler left no {net.stem}.mlmodelc in {to}")
 
     licences = PACKAGE / "licenses"
     licences.mkdir()
     shutil.copy2(ROOT / "LICENSE", licences / "LICENSE")
     shutil.copy2(ROOT / "THIRD-PARTY-NOTICES.md", licences / "THIRD-PARTY-NOTICES.md")
     shutil.copy2(ROOT / "models" / "headshot" / "LICENSE", licences / "headshot.LICENSE")
-    shutil.copy2(ROOT / "models" / "geocalib" / "LICENSE", licences / "geocalib.LICENSE")
     count = crate_licences(licences / "rust", "headshot-engine", PACKAGE)
     (PACKAGE / "version.txt").write_text(version() + "\n", encoding="utf-8")
     print(f"built {NAME}.framework, the Core ML nets and the licences (with {count} crates') into {PACKAGE}")

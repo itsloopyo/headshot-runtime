@@ -6,7 +6,7 @@ the C library package has, with the same C API, reading on Core ML. It needs iOS
 | Path | What it is |
 |---|---|
 | `HeadshotEngine.framework` | The library, its header `headshot_engine.h` and a module map. From Swift, `import HeadshotEngine`. |
-| `nets/` | The Core ML nets, compiled: `headshot` and `geocalib`, each with its own licence. |
+| `nets/` | The Core ML nets, compiled, in `headshot` with their licence. |
 | `licenses/` | The licences that ship with the app. |
 | `version.txt` | The version this is. |
 
@@ -35,6 +35,12 @@ the app. When iOS takes the camera, as it does when the app goes to the backgrou
 says `HEADSHOT_EVENT_ENDED`: start it again once that event has come and the app is active.
 Before the event a start is refused, as the camera still counts as open.
 
-The tilt net reads on the GPU (on the CPU with `HEADSHOT_BACKEND_COREML_CPU`). It comes for 16:9 and 4:3 pictures with the device on its side. A session started with
-the device upright says with `HEADSHOT_EVENT_ERROR` that the tilt was not measured, and tracks
-without it. An app that sets `HEADSHOT_CAMERA_TILT_OFF` can leave `nets/geocalib` out.
+The camera's tilt (`camera_tilt`) is the front camera's, read from the device's gravity through
+Core Motion, with the device upright or on its side: there is no tilt net on iOS. The centre is
+levelled once the device has been held still for a second after the camera starts, again each
+time the frames turn with the device, and again when the device is held still tipped more than
+10 degrees from where it was levelled. A device lying flat from the start is levelled once it has
+been held upright or on its side. `HEADSHOT_EVENT_ERROR` says why it is not levelled: frames pushed
+in with `headshot_session_push_frame` and cameras other than the front one never are; Core Motion
+gave no reading within 2 s of the camera starting; or no reading has been still enough to level
+by for 5 s, said once for each start and each turn of the frames.

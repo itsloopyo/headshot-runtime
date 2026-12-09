@@ -308,7 +308,8 @@ struct Polled {
     cameras: Vec<CameraInfo>,
     camera: Option<CameraInfo>,
     kept: Option<String>,
-    /// The camera's tilt has been measured since the camera opened, and the centre is levelled by it.
+    /// The camera's tilt has been measured since the camera opened (on iOS, taken from the device's gravity for the
+    /// frames' turn now), and the centre is levelled by it.
     levelled: bool,
     /// The game has turned tracking on (a start not yet stopped), whether or not the camera is open.
     wanted: bool,
@@ -520,6 +521,10 @@ impl Out for Polling {
 
     fn camera_tilt(&mut self, _tilt: &CameraTilt) {
         lock(&self.0).levelled = true;
+    }
+
+    fn camera_up(&mut self, up: Option<[f64; 3]>) {
+        lock(&self.0).levelled = up.is_some();
     }
 
     fn resumed(&mut self, opened: &Opened) {

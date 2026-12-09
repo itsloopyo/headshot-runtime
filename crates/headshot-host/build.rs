@@ -5,6 +5,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/camera/macos.m");
     println!("cargo:rerun-if-changed=src/camera/windows.c");
     println!("cargo:rerun-if-changed=src/coreml.m");
+    println!("cargo:rerun-if-changed=src/motion.m");
     let os = std::env::var("CARGO_CFG_TARGET_OS").expect("Cargo names the target's system");
     if os == "windows" {
         cc::Build::new().file("src/camera/windows.c").warnings(true).compile("headshot_camera");
@@ -23,6 +24,8 @@ fn main() {
                 build.flag("-mmacosx-version-min=11.0");
             }
         } else {
+            build.file("src/motion.m");
+            println!("cargo:rustc-link-lib=framework=CoreMotion");
             // The camera's rotation coordinator is iOS 17's. Refused here rather than given as a flag: rustc links for
             // the version in the variable too, and unset that is an iOS without the coordinator.
             println!("cargo:rerun-if-env-changed=IPHONEOS_DEPLOYMENT_TARGET");

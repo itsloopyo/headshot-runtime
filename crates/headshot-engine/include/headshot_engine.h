@@ -76,8 +76,14 @@ extern "C" {
 // headshot_config.camera_tilt: whether the camera's tilt is measured from its first frames (with
 // the net in geocalib/ under models_dir) and the centre levelled by it, so a lean toward the screen reads
 // as forward with the camera pitched. (Turns are read in the head's own frame, tilt or not.) A config from before the field was added reads it as DEFAULT.
-// On iOS the net is Core ML's, in geocalib/ under coreml_dir, for a 16:9 or 4:3 picture with the device on its side: held
-// upright, or without that folder, the tilt is not measured (HEADSHOT_EVENT_ERROR says so) and tracking goes on.
+// On iOS there is no net: the tilt is the front camera's, from the device's gravity (Core Motion), held upright or on
+// its side. It is levelled once the device has been held still for a second after the camera starts, again each time
+// the frames turn, and again when the device is held still tipped more than 10 degrees from where it was levelled.
+// Lying flat, it is levelled once it has been held upright or on its side since the camera started. HEADSHOT_EVENT_ERROR
+// says why it is not levelled: for frames pushed in or a camera other than the front one (never levelled), when no
+// gravity reading comes within 2 s of the camera starting (not levelled until the next start), and when none has been
+// still enough to level by for 5 s (told once for each start and each turn of the frames; levelled when one is).
+// Tracking goes on either way.
 #define HEADSHOT_CAMERA_TILT_DEFAULT 0  // measured
 #define HEADSHOT_CAMERA_TILT_ON 1
 #define HEADSHOT_CAMERA_TILT_OFF 2
@@ -113,7 +119,7 @@ typedef struct headshot_config {
     uint32_t size;
     int32_t backend;              // HEADSHOT_BACKEND_
     const char *models_dir;       // the ONNX models: the folder holding headshot/ and geocalib/ (on iOS the Core ML
-                                  // models, as coreml_dir: never NULL)
+                                  // models in headshot/, as coreml_dir: never NULL)
     const char *coreml_dir;       // macOS, iOS: the Core ML models; NULL for models_dir
     const char *onnxruntime_path; // ONNX Runtime's shared library (1.22 or later); NULL for the one beside
                                   // this library, under Microsoft's name for it (onnxruntime.dll,

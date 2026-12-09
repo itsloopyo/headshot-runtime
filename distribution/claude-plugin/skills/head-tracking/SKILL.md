@@ -46,8 +46,8 @@ In its own folder, the one this file is in (`${CLAUDE_SKILL_DIR}` in Claude Code
   those three are `null`.
 - `CHANGES.md`: every release's notes up to this one, newest first.
 - `MODELS-LICENSE.txt`: the Headshot Model Licence, which the Headshot models in every package
-  (its `headshot` models folder) are under. GeoCalib's camera tilt net, in `geocalib` beside it, is
-  under CC BY 4.0, with its licence in that folder.
+  (its `headshot` models folder) are under. GeoCalib's camera tilt net, in `geocalib` beside it in
+  every package but `ios`, is under CC BY 4.0, with its licence in that folder.
 - `platforms/`: a guide for each kind of project, with its side of each step.
 
 ## 1. Look
@@ -142,7 +142,8 @@ Send one message before you change anything. It should read in a minute, in this
    - Licences: the code is MIT. The models are under the Headshot Model Licence: free, with that
      credit, in games, free mods for games, tools and plugins for game developers, and anything
      non-commercial, and its text ships with the game. The camera tilt net in the models'
-     `geocalib` folder is GeoCalib's, under CC BY 4.0, with its own licence file.
+     `geocalib` folder (none in the `ios` package) is GeoCalib's, under CC BY 4.0, with its own
+     licence file.
    - Systems: release.json's `platforms` for this package, and what the guide says of others.
    - What to know: the guide's whole "Tell the user first", in its words.
    - What the player gets: a setting that is off until they turn it on, and a camera that opens
@@ -304,8 +305,8 @@ of something that is there. The guide says how each is done.
    and https://github.com/itsloopyo/headshot-runtime.
 10. **The licences.** If the game has a third-party notices file, add the package's licences to
    it (the guide says where the package keeps them). If it has none, tell the user that the
-   licence texts must ship with the game, and where they are. The models' `geocalib` folder keeps
-   its own licence file beside the net.
+   licence texts must ship with the game, and where they are. The models' `geocalib` folder, where
+   the package has one, keeps its own licence file beside the net.
 
 **OpenTrack.** In Godot, Unity, Unreal and the C library, while tracking is on, the tracker
 listens on UDP port 4242, on every network interface unless the user chose otherwise in step 3,

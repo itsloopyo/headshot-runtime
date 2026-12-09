@@ -26,5 +26,5 @@ serde_json.workspace = true
 headshot-v4l2 = { path = "../headshot-v4l2" }
 
 [build-dependencies]
-# (Compiles the camera: src/camera/macos.m on macOS and iOS, src/camera/windows.c on Windows; on Linux the camera is crates/headshot-v4l2, with nothing to compile here.)
+# (Compiles the camera: src/camera/macos.m on macOS and iOS, with src/motion.m on iOS, src/camera/windows.c on Windows; on Linux the camera is crates/headshot-v4l2, with nothing to compile here.)
 cc = "=1.10.0"

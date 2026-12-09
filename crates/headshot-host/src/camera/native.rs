@@ -31,6 +31,10 @@ extern "C" {
     fn hs_format_at(camera: *mut c_void, i: usize, out: *mut HsFormat);
     fn hs_start(camera: *mut c_void, i: usize, on_frame: FrameFn, on_ended: EndedFn, ctx: *mut c_void) -> *mut c_char;
     fn hs_close(camera: *mut c_void);
+    #[cfg(target_os = "ios")]
+    fn hs_turn(camera: *mut c_void) -> f64;
+    #[cfg(target_os = "ios")]
+    fn hs_front(camera: *mut c_void) -> i32;
 }
 
 /// A string the C side made, taken and freed; None for NULL.
@@ -82,6 +86,22 @@ pub struct Camera {
 
 // SAFETY: the handle is an object the C side guards with its own queue or lock, and the sink is Send.
 unsafe impl Send for Camera {}
+
+impl Camera {
+    /// How far clockwise the camera's frames are turned upright, in degrees (iOS turns them as the device is turned).
+    #[cfg(target_os = "ios")]
+    pub fn turn_deg(&self) -> f64 {
+        // SAFETY: the handle is open until the camera is dropped.
+        unsafe { hs_turn(self.handle) }
+    }
+
+    /// Whether the camera is on the screen's side of the device.
+    #[cfg(target_os = "ios")]
+    pub fn is_front(&self) -> bool {
+        // SAFETY: the handle is open until the camera is dropped.
+        unsafe { hs_front(self.handle) != 0 }
+    }
+}
 
 impl Drop for Camera {
     fn drop(&mut self) {

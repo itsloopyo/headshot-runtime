@@ -25,7 +25,6 @@ the reference: read it and `headshot_engine.h` before you wire anything.
   edit.
 - Search for `HeadshotEngine.framework`: the folder that holds it is the installed package, and its
   `version.txt` the installed version. The framework is what shows the folder is Headshot's.
-- Whether the app is drawn on its side, upright or both.
 
 ### Put the package in place
 
@@ -47,8 +46,8 @@ As `c-library.md`, with:
 
 - `models_dir` the bundle's `nets` folder, and `coreml_dir` and `onnxruntime_path` left NULL.
 - `headshot_session_set_opentrack_port(session, 0)`, unless the user wants OpenTrack.
-- `camera_tilt` set to `HEADSHOT_CAMERA_TILT_OFF` if the app is drawn upright: the tilt is measured
-  only with the device on its side.
+- `camera_tilt` left at its default: the camera is levelled by the device's gravity, whichever way
+  up the app is drawn.
 - A fresh centre at each start, not a kept one, and a recenter when the device is turned: the camera
   moves with the device.
 - When iOS takes the camera, as it does in the background, `HEADSHOT_EVENT_ENDED` comes. Start again

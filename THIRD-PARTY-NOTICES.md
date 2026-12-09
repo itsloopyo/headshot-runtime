@@ -54,7 +54,6 @@ The iOS engine library (`pixi run -e native ios-engine-lib`, into `target/ios-en
 | headshot-runtime's code (`headshot-engine`, `headshot-host`, `headshot-ort` and the `headshot` crate), with the opentrack ports and the GeoCalib code below | this repository | MIT, ISC for the opentrack ports, and Apache-2.0 for the GeoCalib parts of `camera_tilt.rs` | Compiled into `HeadshotEngine.framework`; `LICENSE` and this file are in `licenses` |
 | Rust crates | as locked in `Cargo.lock` | each its own | Compiled into `HeadshotEngine.framework`; each crate's licence files are in `licenses/rust`, gathered at build time by `tools/native_bundle.py` |
 | Rust standard library | `rust-std-aarch64-apple-ios` in `pixi.toml` | MIT OR Apache-2.0 | Compiled into `HeadshotEngine.framework`; its copyright file is `licenses/rust/RUST-STANDARD-LIBRARY-COPYRIGHT.html` |
-| GeoCalib pinhole weights, changed | release v1.0 | CC BY 4.0, copyright 2024 ETH Zurich | The Core ML programs made from it by `tools/coreml_models.py` in `nets/geocalib`, with its `LICENSE` beside them, and a copy of that licence, `geocalib.LICENSE`, in `licenses` |
 | Headshot models | see below | Headshot Model Licence, copyright itsloopyo | The Core ML nets made from them by `tools/coreml_models.py` in `nets/headshot`, with their `LICENSE` beside them, and a copy of that licence, `headshot.LICENSE`, in `licenses` |
 
 An iOS static library built from this repository (`pixi run ios-lib`, then

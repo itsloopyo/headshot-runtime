@@ -19,6 +19,8 @@ mod coreml;
 #[cfg(not(any(target_os = "macos", target_os = "ios")))]
 #[path = "no_coreml.rs"]
 mod coreml;
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod gravity;
 mod host;
 pub mod nets;
 pub mod priority;

@@ -11,14 +11,18 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use headshot::camera_tilt::{self, CameraTilt, Schedule};
+#[cfg(not(target_os = "ios"))]
+use headshot::camera_tilt::{self, Schedule};
+use headshot::camera_tilt::CameraTilt;
 use headshot::publisher::{check_fov, let_go, Published, Publisher, NEVER_FRESH, STALE_NS};
 use headshot::smoothing::Engine;
 use headshot::tracker::{Frame, Lane, LaneAnswer, LaneJob, PoseReads, Status, Tracker, INFERENCE_TARGET_HZ};
 use headshot_ort::{block_on, now_ns, Files};
 
 use crate::camera::{self, CameraInfo, Opened};
-use crate::nets::{tilt_net, LaneNets, Nets};
+#[cfg(not(target_os = "ios"))]
+use crate::nets::tilt_net;
+use crate::nets::{LaneNets, Nets};
 use crate::{priority, Backend};
 
 /// The tracker is behind under this share of the rate it can read the camera at, and has caught
@@ -46,7 +50,8 @@ pub struct Config {
     pub pose_reads: PoseReads,
     /// Whether the camera's tilt is measured from its first frames, on a thread of its own, and
     /// the centre levelled by it ([`headshot::publisher::Publisher::set_camera_tilt`]). Needs
-    /// [`camera_tilt::TILT_MODEL`] among the models; on iOS its Core ML models among Core ML's.
+    /// [`headshot::camera_tilt::TILT_MODEL`] among the models. On iOS the tilt is the device's
+    /// instead, from its gravity (crate::gravity), for the session's own camera and not for frames pushed in.
     pub camera_tilt: bool,
 }
 
@@ -139,6 +144,10 @@ pub trait Out {
     /// The camera's tilt is being measured, from a camera just started: [`Out::camera_tilt`] or
     /// [`Out::camera_tilt_failed`] follows.
     fn camera_tilt_measuring(&mut self) {}
+    /// The centre is levelled by this up of the camera's (x right, y down, z forward), on iOS from the device's gravity
+    /// in place of [`Out::camera_tilt`]; or, for None, it is taken as level again: on iOS as the frames turned, until
+    /// the next, and anywhere when the tilt is turned off ([`Command::CameraTilt`]).
+    fn camera_up(&mut self, _up: Option<[f64; 3]>) {}
     /// The camera's tilt was not measured, and why: tracking goes on with the centre as it was.
     fn camera_tilt_failed(&mut self, why: String) {
         self.error(format!("the camera's tilt was not measured, so the centre is not levelled by it: {why}"));
@@ -352,10 +361,18 @@ impl Session {
 type LaneAnswers = Receiver<Result<LaneAnswer, headshot::nets::Error>>;
 
 /// The camera's tilt being measured, on frames sent to a thread of its own.
+#[cfg(not(target_os = "ios"))]
 struct TiltWatch {
     jobs: Sender<Grey>,
     answers: Receiver<Result<CameraTilt, String>>,
     schedule: Schedule,
+}
+
+/// The camera levelled by the device's gravity, read as the frames come.
+#[cfg(target_os = "ios")]
+struct TiltWatch {
+    motion: crate::gravity::Motion,
+    levelling: crate::gravity::Levelling,
 }
 
 struct Running<'o> {
@@ -387,7 +404,7 @@ struct Running<'o> {
     /// The tilt being measured: from each start with [`Config::camera_tilt`], until it is
     /// measured or the measuring fails. (Not at a resume: the camera is the one paused.)
     tilt: Option<TiltWatch>,
-    /// What the tilt thread loads its net from, with [`Config::camera_tilt`].
+    /// What the tilt thread loads its net from, with [`Config::camera_tilt`] (on iOS, only that it is on).
     tilt_config: Option<Config>,
     /// The tilt is to be measured from the next frame: set as the session begins (for frames
     /// pushed in) and at each start.
@@ -444,6 +461,12 @@ impl Running<'_> {
 
     /// Lets the camera go, and the frame it left waiting. Whether one was open.
     fn close_camera(&mut self) -> bool {
+        // (Core Motion is let go with the camera, but for a pause: a resume carries the level on. Also when the camera
+        // went at a pause, so a close then lets it go.)
+        #[cfg(target_os = "ios")]
+        if !self.paused {
+            self.tilt = None;
+        }
         if self.camera.take().is_none() {
             return false;
         }
@@ -498,7 +521,14 @@ impl Running<'_> {
                 let Some(camera_id) = self.asked_camera.clone() else { return };
                 match self.open_camera(camera_id.as_deref(), closes) {
                     Ok(opened) => self.out.resumed(&opened),
-                    Err(why) => self.out.resume_failed(why),
+                    Err(why) => {
+                        // (No camera to level now: Core Motion goes, and a start brings it back.)
+                        #[cfg(target_os = "ios")]
+                        {
+                            self.tilt = None;
+                        }
+                        self.out.resume_failed(why)
+                    }
                 }
             }
             Command::Recenter => self.publisher.recenter(at_ns),
@@ -527,6 +557,7 @@ impl Running<'_> {
                     self.tilt = None;
                     self.tilt_due = false;
                     self.publisher.set_camera_tilt(None);
+                    self.out.camera_up(None);
                 }
             }
             Command::CloseCamera => {
@@ -699,6 +730,7 @@ impl Running<'_> {
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 impl Running<'_> {
     /// Starts measuring when it is due, on a new thread (a measurement still out with an old
     /// one is of the last camera's frame, and goes with it). Then takes the tilt thread's
@@ -751,6 +783,7 @@ impl Running<'_> {
 
 /// The tilt thread: loads the tilt net (here, so the session is ready without waiting on it), then measures each
 /// frame it is sent. Ends with its first error, as the answer.
+#[cfg(not(target_os = "ios"))]
 fn start_tilt(config: Config) -> Result<TiltWatch, String> {
     let (jobs, jobs_rx) = mpsc::channel::<Grey>();
     let (answers_tx, answers) = mpsc::channel();
@@ -772,6 +805,52 @@ fn start_tilt(config: Config) -> Result<TiltWatch, String> {
         })
         .map_err(|e| format!("starting the tilt thread: {e}"))?;
     Ok(TiltWatch { jobs, answers, schedule: Schedule::default() })
+}
+
+#[cfg(target_os = "ios")]
+impl Running<'_> {
+    /// Starts Core Motion when the tilt is due, then levels the centre by the device's gravity as
+    /// [`crate::gravity::Levelling`] says, at the camera's frames' turn.
+    fn watch_tilt(&mut self, _grey: &Grey) {
+        use crate::gravity::{Levelling, Motion, Step, FIRST_NS, MEAN_NS};
+        if std::mem::take(&mut self.tilt_due) {
+            let Some(camera) = &self.camera else {
+                return self.out.camera_tilt_failed(String::from(
+                    "on iOS the camera's tilt is the device's, from its gravity, and that is the tilt of the session's own camera, not of frames pushed in",
+                ));
+            };
+            if !camera.is_front() {
+                return self.out.camera_tilt_failed(String::from("on iOS the camera's tilt is read from the device's gravity for the front camera only, and this is another"));
+            }
+            match Motion::start() {
+                Ok(motion) => {
+                    self.tilt = Some(TiltWatch { motion, levelling: Levelling::new(now_ns()) });
+                    self.out.camera_tilt_measuring();
+                }
+                Err(why) => return self.out.camera_tilt_failed(why),
+            }
+        }
+        let (Some(tilt), Some(camera)) = (&mut self.tilt, &self.camera) else { return };
+        match tilt.levelling.step(tilt.motion.reading(), camera.turn_deg(), now_ns()) {
+            Step::Nothing => {}
+            Step::Level(up) => {
+                self.publisher.set_camera_up(Some(up));
+                self.out.camera_up(Some(up));
+            }
+            Step::Unlevel => {
+                self.publisher.set_camera_up(None);
+                self.out.camera_up(None);
+            }
+            Step::NoMotion => {
+                self.tilt = None;
+                self.out.camera_tilt_failed(format!("Core Motion gave no reading of the device's gravity within {} s of the camera starting", FIRST_NS / NS_PER_S));
+            }
+            Step::Unclear => self.out.error(format!(
+                "the camera is not yet levelled by the device's gravity: the device was moving, or lay too flat to tell which way up the camera's frames are. It is levelled once the device is held still, upright or on its side, for {} s",
+                MEAN_NS / NS_PER_S
+            )),
+        }
+    }
 }
 
 fn lane_ended() -> headshot::nets::Error {
