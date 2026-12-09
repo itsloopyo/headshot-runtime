@@ -3,7 +3,7 @@
 
 // The page round the demos: the camera and the tracker, the menu, the head's pose on each frame,
 // and the switch from one demo to another, which leaves the tracker running. A demo is a module
-// (shooter.js, driving.js) whose `create(stage)` loads it and gives:
+// (driving.js, shooter.js) whose `create(stage)` loads it and gives:
 //
 //     frame(now, dt, head)   moves it on and draws it
 //     onPlay(on, second)     play has started, from the menu's second play button or not, or stopped
@@ -480,8 +480,8 @@ canvas.addEventListener('webglcontextlost', () => {
 // The demos, and the switch between them. The address's hash names the one shown, so each has an
 // address of its own and the browser's Back goes back to the last.
 const DEMOS = {
-  shooting: () => import('./shooter.js'),
   driving: () => import('./driving.js'),
+  shooting: () => import('./shooter.js'),
 };
 const NAMES = Object.keys(DEMOS);
 const links = document.querySelectorAll('nav.demos a');

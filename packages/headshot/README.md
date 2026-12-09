@@ -291,8 +291,8 @@ true when the tracker has read under 85% of the camera's frames for a second, an
 `pixi run demo` builds the package and serves `packages/headshot/demo` at
 http://127.0.0.1:8090/demo/. It is one page with two demos, drawn with three.js on WebGL 2. The
 links at the top of the menu, or the keys 1 and 2, switch between them while the camera stays
-on, and each has an address of its own: `#shooting` and `#driving`. Home recenters
-and Esc brings back the menu in both.
+on, and each has an address of its own: `#driving` and `#shooting`. The page opens on driving.
+Home recenters and Esc brings back the menu in both.
 
 **Shooting** is a walled yard where you walk round and shoot targets. Looking and aiming are
 separate: the mouse aims the gun, and your head turns the view one to one on top of that and leans

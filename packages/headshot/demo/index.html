@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="./demo.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
-<body data-demo="shooting">
+<body data-demo="driving">
 <canvas id="view" role="img" aria-label="The demo's picture, which moves with your head"></canvas>
 <!-- What is over the picture in one demo only has that demo's name in `data-for`. -->
 <div id="reticle" data-for="shooting" aria-hidden="true" hidden>
@@ -44,7 +44,7 @@
 </div>
 <p id="loading">Loading...</p>
 <section id="panel">
-  <nav class="demos" aria-label="Demos"><a href="#shooting">Shooting</a><a href="#driving">Driving</a></nav>
+  <nav class="demos" aria-label="Demos"><a href="#driving">Driving</a><a href="#shooting">Shooting</a></nav>
   <div data-for="shooting">
     <h1>Shooting</h1>
     <p class="about">Aim with the mouse and look with your head. Lean to peek out from behind cover.</p>
