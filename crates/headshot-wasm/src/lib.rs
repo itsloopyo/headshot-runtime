@@ -384,7 +384,7 @@ impl HeadTracker {
     /// The smoothing filter ("off", "accela", "one-euro", "steady" or "hold"), how heavily it
     /// smooths, 0 lightest to 1 heaviest (steady has no amount), and for "hold" how firmly it holds an axis the head is not
     /// moving while it moves another, 0 to 1, and the amount of the filter run after it, 0 for
-    /// none; that filter is "one-euro" (unnamed) or "accela".
+    /// none; that filter is "accela" (unnamed) or "one-euro".
     #[wasm_bindgen(js_name = setSmoothing)]
     pub fn set_smoothing(&self, filter: &str, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<String>) -> Result<(), JsError> {
         let s = smoothing_of(filter, amount, hold_moves, after_hold, after_hold_filter.as_deref())?;

@@ -61,7 +61,7 @@ export interface Smoothing {
   /** For "hold": the amount of the filter run on what hold gives, 0 to 1, 0 for none.
    *  Hold follows a moving head as the camera reads it, noise and all; this smooths that. */
   afterHold: number;
-  /** For "hold": the filter run after it, "one-euro" (unset) or "accela". */
+  /** For "hold": the filter run after it, "accela" (unset) or "one-euro". */
   afterHoldFilter?: 'one-euro' | 'accela';
 }
 

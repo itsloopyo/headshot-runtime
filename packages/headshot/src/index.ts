@@ -63,9 +63,9 @@ export interface PrepareOptions {
   poseReads?: PoseReads;
 }
 
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.25, with "one-euro"
+/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.25, with "accela"
  *  after it at an afterHold of 0.35. */
-export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'one-euro' });
+export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'accela' });
 
 /** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
 export const DEFAULT_FOV_DEG = 56;

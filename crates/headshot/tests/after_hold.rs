@@ -30,27 +30,33 @@ fn turn(o: &mut Output, from: i64, frames: i64, deg: f64) {
 
 #[test]
 fn a_head_found_again_is_not_glided_to() {
-    let mut smoothed = Output::new(None, Engine::Hold, 0.75, 0.0, 0.5);
-    let mut held = Output::new(None, Engine::Hold, 0.75, 0.0, 0.0);
-    turn(&mut smoothed, 0, 20, 1.0);
-    turn(&mut held, 0, 20, 1.0);
-    // Lost for a second, found 30 degrees on: Hold starts again from the pose, and so does
-    // One Euro rather than reading the gap as a fast move.
-    let found = pose(50.0, 35 * FRAME_NS);
-    assert_eq!(yaw(&mut smoothed, &found), yaw(&mut held, &found));
+    for after in [Engine::OneEuro, Engine::Accela] {
+        let mut smoothed = Output::new(None, Engine::Hold, 0.75, 0.0, 0.5);
+        smoothed.set_after_engine(after).unwrap();
+        let mut held = Output::new(None, Engine::Hold, 0.75, 0.0, 0.0);
+        turn(&mut smoothed, 0, 20, 1.0);
+        turn(&mut held, 0, 20, 1.0);
+        // Lost for a second, found 30 degrees on: Hold starts again from the pose, and so does
+        // the filter after it, rather than reading the gap as a fast move.
+        let found = pose(50.0, 35 * FRAME_NS);
+        assert_eq!(yaw(&mut smoothed, &found), yaw(&mut held, &found));
+    }
 }
 
 #[test]
 fn smoothing_turned_back_on_starts_from_the_head() {
-    let mut smoothed = Output::new(None, Engine::Hold, 0.75, 0.0, 0.5);
-    let mut held = Output::new(None, Engine::Hold, 0.75, 0.0, 0.0);
-    turn(&mut smoothed, 0, 10, 1.0);
-    smoothed.set_knobs(0.75, 0.0, 0.0);
-    turn(&mut smoothed, 10, 20, 1.0);
-    turn(&mut held, 0, 30, 1.0);
-    smoothed.set_knobs(0.75, 0.0, 0.5);
-    let next = pose(30.0, 30 * FRAME_NS);
-    assert_eq!(yaw(&mut smoothed, &next), yaw(&mut held, &next));
+    for after in [Engine::OneEuro, Engine::Accela] {
+        let mut smoothed = Output::new(None, Engine::Hold, 0.75, 0.0, 0.5);
+        smoothed.set_after_engine(after).unwrap();
+        let mut held = Output::new(None, Engine::Hold, 0.75, 0.0, 0.0);
+        turn(&mut smoothed, 0, 10, 1.0);
+        smoothed.set_knobs(0.75, 0.0, 0.0);
+        turn(&mut smoothed, 10, 20, 1.0);
+        turn(&mut held, 0, 30, 1.0);
+        smoothed.set_knobs(0.75, 0.0, 0.5);
+        let next = pose(30.0, 30 * FRAME_NS);
+        assert_eq!(yaw(&mut smoothed, &next), yaw(&mut held, &next));
+    }
 }
 
 #[test]
@@ -172,19 +178,22 @@ fn the_filter_after_hold_steps_no_further_than_hold_on_a_still_head_that_wanders
 }
 
 #[test]
-fn one_euro_turned_on_over_a_still_head_starts_from_the_head() {
-    let mut out = Output::new(None, Engine::Hold, 0.1, 0.0, 0.0);
-    let still = |o: &mut Output, k: i64| {
-        let p = pose(20.0, k * FRAME_NS);
-        o.step(Some(&p), Some(&STILL), p.capture_ns).1.expect("a tracked pose gives a pose").yaw
-    };
-    for k in 0..10 {
-        still(&mut out, k);
-    }
-    out.set_knobs(0.1, 0.0, 1.0);
-    for k in 10..14 {
-        let yaw = still(&mut out, k);
-        assert!((yaw - 20.0).abs() < 0.01, "frame {k} after the filter came on: {yaw}");
+fn a_filter_turned_on_over_a_still_head_starts_from_the_head() {
+    for after in [Engine::OneEuro, Engine::Accela] {
+        let mut out = Output::new(None, Engine::Hold, 0.1, 0.0, 0.0);
+        out.set_after_engine(after).unwrap();
+        let still = |o: &mut Output, k: i64| {
+            let p = pose(20.0, k * FRAME_NS);
+            o.step(Some(&p), Some(&STILL), p.capture_ns).1.expect("a tracked pose gives a pose").yaw
+        };
+        for k in 0..10 {
+            still(&mut out, k);
+        }
+        out.set_knobs(0.1, 0.0, 1.0);
+        for k in 10..14 {
+            let yaw = still(&mut out, k);
+            assert!((yaw - 20.0).abs() < 0.01, "frame {k} after the filter came on: {yaw}");
+        }
     }
 }
 
@@ -205,12 +214,12 @@ fn the_filter_after_hold_is_one_euro_or_accela() {
 }
 
 #[test]
-fn the_webcam_default_is_hold_at_a_half_with_a_lighter_one_euro_after() {
-    assert_eq!(WEBCAM_SMOOTHING, Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.25, after_engine: Engine::OneEuro, after_hold: 0.35 });
+fn the_webcam_default_is_hold_at_a_half_with_a_lighter_accela_after() {
+    assert_eq!(WEBCAM_SMOOTHING, Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.25, after_engine: Engine::Accela, after_hold: 0.35 });
     let mut default = Output::webcam_default();
     let mut spelled = Output::new(None, Engine::Hold, 0.5, 0.25, 0.35);
-    spelled.set_after_engine(Engine::OneEuro).unwrap();
-    assert_eq!((default.engine(), default.after_engine()), (Engine::Hold, Engine::OneEuro));
+    spelled.set_after_engine(Engine::Accela).unwrap();
+    assert_eq!((default.engine(), default.after_engine()), (Engine::Hold, Engine::Accela));
     for k in 0..30 {
         let p = pose(k as f64 * 1.5, k * FRAME_NS);
         assert_eq!(yaw(&mut default, &p), yaw(&mut spelled, &p));

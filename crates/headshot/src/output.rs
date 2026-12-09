@@ -28,11 +28,12 @@ pub struct Smoothing {
 }
 
 /// The smoothing the Headshot trackers start with, and a host's unless it sets its own: Hold
-/// at 0.5, holding an axis the head is not moving at 0.25 while it moves another, with One
-/// Euro at 0.35 after it. The owner set this for the runtime and every consumer of it
-/// (2026-12-08, with [`crate::fill`]'s numbers, from a sweep of them all for the least lag and
-/// judder together; 0.5 / 0.5 with One Euro at 0.5 before).
-pub const WEBCAM_SMOOTHING: Smoothing = Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.25, after_engine: Engine::OneEuro, after_hold: 0.35 };
+/// at 0.5, holding an axis the head is not moving at 0.25 while it moves another, with
+/// Accela at 0.35 after it. The owner set this for the runtime and every consumer of it. The
+/// numbers are from a sweep, with [`crate::fill`]'s, for the least lag and judder together
+/// with One Euro after Hold (2026-12-08); Accela took One Euro's place at the same numbers
+/// (2026-12-09).
+pub const WEBCAM_SMOOTHING: Smoothing = Smoothing { engine: Engine::Hold, knob: 0.5, moves: 0.25, after_engine: Engine::Accela, after_hold: 0.35 };
 
 /// How far the filter after Hold may be from Hold's pose on a still head before it is moved
 /// towards it: degrees of rotation, and centimetres on each axis of position. Inside it the

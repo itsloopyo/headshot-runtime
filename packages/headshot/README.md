@@ -130,7 +130,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'one-euro' });
+tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'accela' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -141,7 +141,7 @@ Those are the defaults, exported as `DEFAULT_SMOOTHING`.
 | `amount` | For `hold`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
 | `holdMoves` | For `hold`: how firmly the axes that aren't moving are held while another one moves, 0 to 1. |
 | `afterHold` | For `hold`: the amount of a second filter run after it, 0 for none. |
-| `afterHoldFilter` | That filter: `'one-euro'` (the default) or `'accela'`. |
+| `afterHoldFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
 
 Each filter runs at most once. `off` gives the pose as the tracker read it.
 
@@ -153,7 +153,7 @@ noise. While the head turned, it ran 7 to 10 ms behind the pose on my recordings
 a still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head. The higher `afterHold` is, the further the pose lags
-behind the head. The default is `one-euro` at 0.35, with `hold` at 0.5 and `holdMoves` at 0.25. On my
+behind the head. The default is `accela` at 0.35, with `hold` at 0.5 and `holdMoves` at 0.25. On my
 recordings, with `hold` at 0.5 and `holdMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to 20
 degrees a second by about 0.14 s and a faster one by about 0.09 s. `one-euro` at 0.75 trailed by as
 much and was smoother on a move, but with the head still, yaw swayed by about a tenth of a degree,
