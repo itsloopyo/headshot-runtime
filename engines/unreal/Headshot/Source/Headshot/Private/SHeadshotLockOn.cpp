@@ -3,6 +3,8 @@
 
 #include "SHeadshotLockOn.h"
 
+#include "HeadshotLockOnWords.h"
+
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
@@ -28,9 +30,19 @@ void SHeadshotLockOn::Construct(const FArguments&)
 	SetVisibility(EVisibility::Collapsed);
 }
 
-void SHeadshotLockOn::Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FHeadshotLockOnText& Text, const FText& Hint)
+void SHeadshotLockOn::Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FHeadshotLockOnText& Text, const FText& Hint, const FString& Language)
 {
 	using namespace HeadshotLockOn;
+	if (Own[0].IsEmpty() || OwnLanguage != Language)
+	{
+		const FHeadshotLockOnWords& Words = HeadshotLockOnWordsFor(Language);
+		Own[0] = FText::FromString(Words.Looking);
+		Own[1] = FText::FromString(Words.LookingMore);
+		Own[2] = FText::FromString(Words.Still);
+		Own[3] = FText::FromString(Words.Locked);
+		OwnLanguage = Language;
+	}
+	const auto Or = [this](const FText& Given, int32 I) { return Given.IsEmpty() ? Own[I] : Given; };
 	if (bWaiting)
 	{
 		bLocked = false;
@@ -42,14 +54,14 @@ void SHeadshotLockOn::Step(float DeltaTime, bool bWaiting, float LockOn, bool bT
 		Lost = bTracking ? 0.f : FMath::Min(Lost, LostAfter) + DeltaTime;
 		if (bTracking) Seen += DeltaTime;
 		const bool bLooking = Lost >= LostAfter;
-		Title = bLooking ? Text.Looking : Text.Still;
-		More = bLooking ? Text.LookingMore : Seen > StuckAfter ? Hint : FText::GetEmpty();
+		Title = bLooking ? Or(Text.Looking, 0) : Or(Text.Still, 2);
+		More = bLooking ? Or(Text.LookingMore, 1) : Seen > StuckAfter ? Hint : FText::GetEmpty();
 	}
 	else if (bShown && LockOn == 1.f && LockedFor < LockedOnFor)
 	{
 		bLocked = true;
 		LockedFor += DeltaTime;
-		Title = Text.Locked;
+		Title = Or(Text.Locked, 3);
 		More = FText::GetEmpty();
 	}
 	else

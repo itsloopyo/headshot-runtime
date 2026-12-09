@@ -166,8 +166,8 @@ nets ahead with no camera open, on a loading screen, `prepareHeadTracker()` then
 'Or press Home to lock on now.' } })`, naming the key that recenters. It covers the window with a
 mark to look at until the player has kept still for a second and a half, or shows nothing if there
 is a centre already. Move the view only once it has resolved `true`; `false` means the tracker
-stopped first. It takes no input, so pause the game while it is up if the game has to wait. Every
-word in `text` can be translated, and `accent`, `ink`, `backdrop` and `font` set its look (or the
+stopped first. It takes no input, so pause the game while it is up if the game has to wait. The words are in
+the browser's language unless the game passes its own `language` or `text`, and `accent`, `ink`, `backdrop` and `font` set its look (or the
 page's CSS, as `--headshot-accent` and the like).
 
 **The centre.** The centre is where the player's head was when it locked on. `onCentre` gives it as a string, more than once (it comes again once the camera's tilt has

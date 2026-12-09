@@ -8,7 +8,7 @@
 # models, loads them and leaves its target where it stood with tracking off, and its reticle marks
 # where the aim falls with the head turned. Exits 1 on any difference.
 #
-#     HEADSHOT_REPLAY_HCR=<universal-head-tracking/.lab/headshot-clips/shake1-dedup.hcr>
+#     HEADSHOT_REPLAY_HCR=<the golden's clip, a .hcr that tools/record_hcr.py recorded>
 #     godot --headless --path engines/godot/project --script res://tests/push_frames.gd
 extends SceneTree
 
@@ -95,9 +95,22 @@ func _process(_delta: float) -> bool:
 
 
 func lock_on() -> void:
+	for case in [["de_AT", "Dein Gesicht wird gesucht"], ["pt_BR", "Procurando seu rosto"], ["zh_TW", "正在尋找你的臉"], ["zh_Hant_HK", "正在尋找你的臉"], ["zh_CN", "正在寻找你的脸"], ["xx", "Looking for your face"]]:
+		check(HeadshotLockOn.Words.for_language(case[0])[0] == case[1], "the words for %s" % case[0])
 	var tracker := HeadshotTracker.new()
-	var words := [tracker.lock_on_looking, tracker.lock_on_looking_more, tracker.lock_on_still, tracker.lock_on_locked, ""]
-	check(words == ["Looking for your face", "Make sure the camera can see you.", "Hold still and look at the dot", "Tracking", ""], "the tracker's words: %s" % [words])
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("de_DE")
+	check(tracker._lock_on_words()[0] == "Dein Gesicht wird gesucht", "the game's language: %s" % [tracker._lock_on_words()])
+	tracker.lock_on_looking = "Wo bist du?"
+	tracker.lock_on_hint = "Oder R."
+	var given := tracker._lock_on_words()
+	check(given[0] == "Wo bist du?" and given[1] == "Achte darauf, dass die Kamera dich sehen kann." and given[4] == "Oder R.", "words given win: %s" % [given])
+	TranslationServer.set_locale("en")
+	tracker.lock_on_looking = ""
+	tracker.lock_on_hint = ""
+	var words := tracker._lock_on_words()
+	check(words == ["Looking for your face", "Make sure the camera can see you.", "Hold still and look at the dot", "Tracking", ""], "English: %s" % [words])
+	TranslationServer.set_locale(locale)
 	tracker.free()
 	var hinted := words.duplicate()
 	hinted[4] = "Or press R."

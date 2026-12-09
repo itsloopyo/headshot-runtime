@@ -38,25 +38,25 @@ enum class EHeadshotSource : uint8
 	OpenTrackRemote = 2,
 };
 
-// The lock-on screen's words, for a game to put in its own voice. Each is a localizable text in the namespace Headshot
-// unless the game sets its own.
+// The lock-on screen's words, for a game to put in its own voice. Each left empty is the plugin's own, in the player's
+// language (UHeadshotSubsystem::LockOnLanguage).
 USTRUCT(BlueprintType)
 struct HEADSHOT_API FHeadshotLockOnText
 {
 	GENERATED_BODY()
 
-	// While no head is seen.
+	// While no head is seen. Empty: "Looking for your face".
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Headshot")
-	FText Looking = NSLOCTEXT("Headshot", "Looking", "Looking for your face");
-	// Under Looking.
+	FText Looking;
+	// Under Looking. Empty: "Make sure the camera can see you."
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Headshot")
-	FText LookingMore = NSLOCTEXT("Headshot", "LookingMore", "Make sure the camera can see you.");
-	// While a head is seen and the tracker waits for it to keep still.
+	FText LookingMore;
+	// While a head is seen and the tracker waits for it to keep still. Empty: "Hold still and look at the dot".
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Headshot")
-	FText Still = NSLOCTEXT("Headshot", "Still", "Hold still and look at the dot");
-	// Once locked on, for a moment before the screen goes.
+	FText Still;
+	// Once locked on, for a moment before the screen goes. Empty: "Tracking".
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Headshot")
-	FText Locked = NSLOCTEXT("Headshot", "Locked", "Tracking");
+	FText Locked;
 };
 
 // A camera the tracker can open: Id for UHeadshotSubsystem's CameraId, Label to show the player.

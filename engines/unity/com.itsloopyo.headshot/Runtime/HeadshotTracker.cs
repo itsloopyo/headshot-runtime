@@ -72,6 +72,11 @@ namespace Itsloopyo.Headshot
         public bool lockOnScreen = true;
         [Tooltip("The lock-on screen's words.")]
         public HeadshotLockOnText lockOnText = new HeadshotLockOnText();
+        /// <summary>The language of the lock-on screen's own words, as a tag such as "de" or "pt-BR", for a game with a
+        /// language setting of its own. Empty: the system's (Application.systemLanguage). The package has words for en, de,
+        /// es, fr, it, ja, ko, nl, pl, pt (Brazilian), ru, tr, uk, zh-Hans and zh-Hant, and uses English for any other.</summary>
+        [Tooltip("The language of the lock-on screen's own words, as a tag such as \"de\" or \"pt-BR\". Empty: the system's.")]
+        public string lockOnLanguage = "";
         [Tooltip("The lock-on screen's colours.")]
         public HeadshotLockOnColours lockOnColours = new HeadshotLockOnColours();
         /// <summary>The crosshair, or any UI element on a Screen Space canvas that marks where the player aims. The head
@@ -473,7 +478,7 @@ namespace Itsloopyo.Headshot
                 lockScreen.hideFlags = HideFlags.HideAndDontSave;
                 lockScreen.Clear();
             }
-            lockScreen.Step(Time.unscaledDeltaTime, LockingOn, LockOn, tracking, lockOnText, lockOnColours);
+            lockScreen.Step(Time.unscaledDeltaTime, LockingOn, LockOn, tracking, lockOnText, lockOnColours, lockOnLanguage);
         }
 
         void LateUpdate()

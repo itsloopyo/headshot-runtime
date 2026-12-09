@@ -34,7 +34,8 @@ camera tilt net, which is not a Headshot model: it is under CC BY 4.0 (copyright
 | `cameraTilt` | Measure the camera's tilt from its first frames and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) On by default; off before the tracker is enabled turns it off. |
 | `keepCentre` | Save the centre in `PlayerPrefs`, per camera and field of view, and restore it when that camera opens. |
 | `lockOnScreen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
-| `lockOnText` | The lock-on screen's words. `hint` is empty by default, and is shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). |
+| `lockOnText` | The lock-on screen's words. Each left empty shows the package's own, in the player's language: English, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian and Chinese (simplified and traditional), and English for any other. `hint` is empty by default, and is shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). |
+| `lockOnLanguage` | The language of the package's own words, as a tag such as `de` or `pt-BR`, for a game with a language setting of its own. Empty by default: the system's (`Application.systemLanguage`). |
 | `lockOnColours` | The lock-on screen's colours: `accent` for the mark (and the brackets once locked on), `ink` for the words and brackets, and `backdrop` for what covers the game until it locks on. Keep the backdrop translucent. |
 | `LockOn` | How near the tracker is to its first centre: 0 with no head or one moving, rising while the head keeps still, exactly 1 once there is a centre. |
 | `LockingOn` | The webcam is open and there is no centre yet. A good time to pause the game. |
@@ -100,7 +101,7 @@ compiler error or warning in the package or the sample, or an error exit. `publi
 publishes the packages:
 
 ```sh
-HEADSHOT_REPLAY_HCR=<the shake1-dedup clip> pixi run -e native unity-test
+HEADSHOT_REPLAY_HCR=<the golden's clip> pixi run -e native unity-test
 ```
 
 It needs an activated Unity licence and the four editors, either where Unity Hub installs them or under a folder named

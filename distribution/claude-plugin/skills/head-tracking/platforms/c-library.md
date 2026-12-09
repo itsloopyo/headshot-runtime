@@ -92,7 +92,8 @@ README says how each part is done; in short:
   opens, as the README's "The centre" says.
 - **Locking on.** While the state is started and the poll's `lock_on` is under 1, leave the view
   alone and draw a mark in the middle of the screen with "Hold still and look at the dot" ("Looking
-  for your face" while `tracking` is 0), `lock_on` as its progress, and the recenter key. Wait half a second
+  for your face" while `tracking` is 0), `lock_on` as its progress, and the recenter key (the runtime's own translations of these words are in
+  `packages/headshot/src/lock-on-words.json`). Wait half a second
   before showing it, so that a kept centre does not flash it up.
 - **The status.** From `headshot_session_poll`'s state (loading, ready, starting, started,
   failed), its `tracking` (0 while started means no face), and the messages of the events the

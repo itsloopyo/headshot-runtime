@@ -4,9 +4,11 @@
 ## The lock-on screen a [HeadshotTracker] shows while it waits for its first centre: a mark to look at, and
 ## brackets that close in on it while the player keeps still. The tracker makes it and steps it, with the
 ## words and colours set on the tracker; a game turns it off with [member HeadshotTracker.lock_on_screen]
-## to draw its own. Its words go through tr(), so a project's translations of them are used.
+## to draw its own.
 class_name HeadshotLockOn
 extends CanvasLayer
+
+const Words := preload("res://addons/headshot/headshot_lock_on_words.gd")
 
 ## A lock waited for this long is shown. (A centre kept for the camera is taken up within it.)
 const SHOW_AFTER_S := 0.4
@@ -41,7 +43,7 @@ func _init() -> void:
 
 
 ## One frame of [param delta] seconds: [param waiting] for a lock or not, [param lock_on] from 0 to 1.
-## [param words] are those for no head, under it, a head keeping still, locked on, and the hint.
+## [param words] are those for no head, under it, a head keeping still, locked on, and the hint, as shown.
 func step(delta: float, waiting: bool, lock_on: float, tracking: bool, words: Array) -> void:
 	if waiting:
 		locked = false
@@ -54,15 +56,15 @@ func step(delta: float, waiting: bool, lock_on: float, tracking: bool, words: Ar
 		if tracking:
 			_seen += delta
 		if _lost >= LOST_S:
-			title = tr(words[0])
-			more = tr(words[1])
+			title = words[0]
+			more = words[1]
 		else:
-			title = tr(words[2])
-			more = tr(words[4]) if words[4] and _seen > STUCK_S else ""
+			title = words[2]
+			more = words[4] if _seen > STUCK_S else ""
 	elif visible and lock_on == 1.0 and _locked_for < LOCKED_S:
 		locked = true
 		_locked_for += delta
-		title = tr(words[3])
+		title = words[3]
 		more = ""
 	else:
 		clear()

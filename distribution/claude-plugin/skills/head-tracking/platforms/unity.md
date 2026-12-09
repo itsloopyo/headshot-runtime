@@ -94,8 +94,8 @@ read the key in the game's own input code.
 
 **Locking on.** The component shows its own lock-on screen (`lockOnScreen`, on by default) and
 leaves the view alone until it has locked on. Set `lockOnText.hint` to name the recenter key ("Or
-press R to lock on now."), and the other words in `lockOnText` if the game is translated. Its colours are in
-`lockOnColours`.
+press R to lock on now."). The other words are the package's own, in the system's language, or in `lockOnLanguage` for a
+game with its own language setting; `lockOnText` replaces them. Its colours are in `lockOnColours`.
 `LockingOn` is true meanwhile: pause on it if the game has to wait.
 
 **The status.** `Status` and `StatusMessage` hold the state and why, and `StatusChanged` says when

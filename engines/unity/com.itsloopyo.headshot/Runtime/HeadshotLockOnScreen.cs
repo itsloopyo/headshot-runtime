@@ -6,16 +6,21 @@ using UnityEngine;
 
 namespace Itsloopyo.Headshot
 {
-    /// <summary>The lock-on screen's words, for a game to put in its own voice or the player's language.</summary>
+    /// <summary>The lock-on screen's words, for a game to put in its own voice. Each left empty is the package's own, in
+    /// the player's language (<see cref="HeadshotTracker.lockOnLanguage"/>).</summary>
     [Serializable]
     public sealed class HeadshotLockOnText
     {
-        public string looking = "Looking for your face";
-        public string lookingMore = "Make sure the camera can see you.";
-        public string still = "Hold still and look at the dot";
-        [Tooltip("Shown to a player who has not locked on after 6 seconds: the place to name the button that recenters (\"Or press R to lock on now.\").")]
+        [Tooltip("While no head is seen. Empty: \"Looking for your face\", in the player's language.")]
+        public string looking = "";
+        [Tooltip("Under looking. Empty: \"Make sure the camera can see you.\", in the player's language.")]
+        public string lookingMore = "";
+        [Tooltip("While a head is seen and the tracker waits for it to keep still. Empty: \"Hold still and look at the dot\", in the player's language.")]
+        public string still = "";
+        [Tooltip("Shown to a player who has not locked on after 6 seconds: the place to name the button that recenters (\"Or press R to lock on now.\"). Empty: nothing.")]
         public string hint = "";
-        public string locked = "Tracking";
+        [Tooltip("Once locked on, for a moment. Empty: \"Tracking\", in the player's language.")]
+        public string locked = "";
     }
 
     /// <summary>The lock-on screen's colours, for a game to put in its own look.</summary>
@@ -58,9 +63,11 @@ namespace Itsloopyo.Headshot
         void Awake() => useGUILayout = false;
 
         /// <summary>One frame: waiting for a lock or not, with lockOn from 0 to 1.</summary>
-        internal void Step(float delta, bool waiting, float lockOn, bool tracking, HeadshotLockOnText text, HeadshotLockOnColours colours)
+        internal void Step(float delta, bool waiting, float lockOn, bool tracking, HeadshotLockOnText text, HeadshotLockOnColours colours, string language)
         {
             this.colours = colours;
+            var own = HeadshotLockOnWords.For(string.IsNullOrEmpty(language) ? HeadshotLockOnWords.SystemTag() : language);
+            string Or(string given, int i) => string.IsNullOrEmpty(given) ? own[i] : given;
             if (waiting)
             {
                 Locked = false;
@@ -71,14 +78,14 @@ namespace Itsloopyo.Headshot
                 lost = tracking ? 0 : lost + delta;
                 if (tracking) seen += delta;
                 bool looking = lost >= LostAfter;
-                Title = looking ? text.looking : text.still;
-                More = looking ? text.lookingMore : seen > StuckAfter ? text.hint : "";
+                Title = looking ? Or(text.looking, 0) : Or(text.still, 2);
+                More = looking ? Or(text.lookingMore, 1) : seen > StuckAfter ? text.hint : "";
             }
             else if (Shown && lockOn == 1f && lockedFor < LockedFor)
             {
                 Locked = true;
                 lockedFor += delta;
-                Title = text.locked;
+                Title = Or(text.locked, 3);
                 More = "";
             }
             else Clear();

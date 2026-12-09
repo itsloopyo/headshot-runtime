@@ -52,6 +52,7 @@ globalThis.cancelAnimationFrame = (id) => (frames[id - 1] = () => {});
 Object.defineProperty(globalThis, 'performance', { value: { now: () => now } });
 
 beforeEach(() => {
+  Object.defineProperty(globalThis, 'navigator', { value: { languages: ['en-GB'] }, configurable: true });
   now = 1000;
   frames = [];
   globalThis.document = { addEventListener() {}, removeEventListener() {}, body: new Element('body'), createElement: (n) => new Element(n), createElementNS: (_, n) => new Element(n) };
@@ -117,6 +118,26 @@ test('a head seen for 6 seconds with no lock is told the app\'s other way, in th
 test('the colours and font given are set on the screen over the page\'s own, and those not given are left to the page', () => {
   lockOn(tracker(), { ink: 'white', backdrop: 'rgb(0 0 40 / 0.7)', font: 'Georgia, serif' });
   assert.deepEqual(screen().props, { '--headshot-ink': 'white !important', '--headshot-backdrop': 'rgb(0 0 40 / 0.7) !important', '--headshot-font': 'Georgia, serif !important', '--near': '0' });
+});
+
+test('the words are in the browser\'s first language the package has, else English', () => {
+  navigator.languages = ['xx-YY', 'fr-CA', 'de'];
+  lockOn(tracker());
+  draw(50);
+  assert.deepEqual(words(), ['Recherche de votre visage', 'Vérifiez que la caméra peut vous voir.']);
+});
+
+test('a language given wins over the browser\'s, Chinese is told apart by its script or region, and words given win over all', () => {
+  for (const [language, want] of [['de-AT', 'Dein Gesicht wird gesucht'], ['pt_BR', 'Procurando seu rosto'], ['zh-TW', '正在尋找你的臉'], ['zh-Hant-HK', '正在尋找你的臉'], ['zh-CN', '正在寻找你的脸'], ['zh', '正在寻找你的脸'], ['xx', 'Looking for your face']]) {
+    document.body.children = [];
+    lockOn(tracker(), { language });
+    draw(50);
+    assert.equal(words()[0], want, language);
+  }
+  document.body.children = [];
+  lockOn(tracker(), { language: 'de', text: { looking: 'Wo bist du?', lookingMore: '' } });
+  draw(50);
+  assert.deepEqual(words(), ['Wo bist du?', 'Achte darauf, dass die Kamera dich sehen kann.'], 'and an empty one is the package\'s');
 });
 
 test('a tracker that stops, before or during, gives false and takes the screen down', async () => {

@@ -18,8 +18,9 @@ public:
 
 	void Construct(const FArguments& Args);
 
-	// One frame: waiting for a lock or not, with LockOn from 0 to 1.
-	void Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FHeadshotLockOnText& Text, const FText& Hint);
+	// One frame: waiting for a lock or not, with LockOn from 0 to 1. Words not in Text are the plugin's own, in Language
+	// (a tag such as "de" or "zh-Hant").
+	void Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FHeadshotLockOnText& Text, const FText& Hint, const FString& Language);
 	void Clear();
 
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
@@ -35,6 +36,8 @@ public:
 	FLinearColor Backdrop = FLinearColor(0, 0, 0, 0.5f);
 
 private:
+	FString OwnLanguage;
+	FText Own[4];
 	float Waited = 0;
 	float Seen = 0;
 	float Lost = MAX_flt;

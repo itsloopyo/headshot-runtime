@@ -36,7 +36,7 @@ is under CC BY 4.0 (copyright 2024 ETH Zurich).
 | `keep_centre` | Save the centre in `user://headshot/centres.cfg`, per camera and field of view, and restore it when that camera opens. On by default. |
 | `lock_on_screen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
 | `lock_on_hint` | Shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). Empty by default. |
-| `lock_on_looking`, `lock_on_looking_more`, `lock_on_still`, `lock_on_locked` | The lock-on screen's other words: while no head is seen, under that, while the head keeps still, and once locked on. Each goes through `tr()`, so a project's translations are used; Godot's POT generation does not find them, so add them to the translation by hand. |
+| `lock_on_looking`, `lock_on_looking_more`, `lock_on_still`, `lock_on_locked` | The lock-on screen's other words: while no head is seen, under that, while the head keeps still, and once locked on. Empty by default, which shows the addon's own words in the language of `TranslationServer.get_locale()`: English, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian and Chinese (simplified and traditional), and English for any other. Words set here go through `tr()`, like the hint. |
 | `lock_on_accent`, `lock_on_ink`, `lock_on_backdrop` | The lock-on screen's colours: the mark (and the brackets once locked on), the words and brackets, and what covers the game until it locks on. Keep the backdrop translucent. |
 | `lock_on` | How near the tracker is to its first centre: 0 with no head or one moving, rising while the head keeps still, exactly 1 once there is a centre. |
 | `locking_on` | The webcam is open and there is no centre yet. A good time to pause the game. |
@@ -106,7 +106,7 @@ once.
 ## Test
 
 ```sh
-HEADSHOT_REPLAY_HCR=<the shake1-dedup clip> pixi run -e native godot-test
+HEADSHOT_REPLAY_HCR=<the golden's clip> pixi run -e native godot-test
 ```
 
 It pushes a recording's frames in through `HeadshotSession` and holds the poses to the native

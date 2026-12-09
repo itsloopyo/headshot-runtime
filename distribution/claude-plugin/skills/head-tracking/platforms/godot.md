@@ -90,8 +90,9 @@ when the game starts, with `InputMap.add_action` and `InputMap.action_add_event`
 
 **Locking on.** The node shows its own lock-on screen (`lock_on_screen`, on by default) and leaves
 the view alone until it has locked on. Set `lock_on_hint` to name the recenter action's key ("Or
-press R to lock on now."), translated if the game is. The other words are `lock_on_looking`,
-`lock_on_looking_more`, `lock_on_still` and `lock_on_locked`, and the colours `lock_on_accent`,
+press R to lock on now."), translated if the game is. The other words are the addon's own, in the
+game's locale; `lock_on_looking`, `lock_on_looking_more`, `lock_on_still` and `lock_on_locked`
+replace them. The colours are `lock_on_accent`,
 `lock_on_ink` and `lock_on_backdrop`. `locking_on` is true meanwhile: pause on it
 if the game has to wait.
 

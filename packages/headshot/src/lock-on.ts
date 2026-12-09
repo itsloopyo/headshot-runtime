@@ -2,8 +2,10 @@
 // Copyright (c) 2026 itsloopyo
 
 import type { HeadTracker } from './index.js';
+import WORDS from './lock-on-words.json' with { type: 'json' };
 
-/** The lock-on screen's words, each replaceable for another language or voice. */
+/** The lock-on screen's words. Those not given, or given empty, are the package's own in the player's language
+ *  (`language`), but for `stillMore` and `stuckMore`, which are empty unless given. */
 export interface LockOnText {
   /** While no head is seen. */
   looking: string;
@@ -23,6 +25,10 @@ export interface LockOnOptions {
    *  CSS position other than static. */
   parent?: HTMLElement;
   text?: Partial<LockOnText>;
+  /** The language of the package's own words, as a tag such as "de" or "pt-BR", for a game with a language setting of
+   *  its own. Unset, the browser's languages in order, then English. The package has words for en, de, es, fr, it, ja,
+   *  ko, nl, pl, pt (Brazilian), ru, tr, uk, zh-Hans and zh-Hant. */
+  language?: string;
   /** Any CSS colour: the mark, and the brackets once locked. Unset, the page's `--headshot-accent`, else orange. */
   accent?: string;
   /** Any CSS colour: the words and the brackets. Unset, the page's `--headshot-ink`, else off-white. */
@@ -36,14 +42,17 @@ export interface LockOnOptions {
   signal?: AbortSignal;
 }
 
-const TEXT: LockOnText = {
-  looking: 'Looking for your face',
-  lookingMore: 'Make sure the camera can see you.',
-  still: 'Hold still and look at the dot',
-  stillMore: '',
-  stuckMore: '',
-  locked: 'Tracking',
-};
+type Words = (typeof WORDS)['en'];
+
+/** The package's words for the first of `tags` it has a language for, else English's. */
+function wordsFor(tags: readonly string[]): Words {
+  for (const tag of tags) {
+    const [first, ...rest] = tag.replace(/_/g, '-').toLowerCase().split('-');
+    if (first === 'zh') return WORDS[rest.some((p) => ['hant', 'tw', 'hk', 'mo'].includes(p)) ? 'zh-Hant' : 'zh-Hans'];
+    if (Object.hasOwn(WORDS, first)) return (WORDS as Record<string, Words>)[first];
+  }
+  return WORDS.en;
+}
 
 /** How long `locked` shows. */
 const LOCKED_MS = 700;
@@ -119,7 +128,16 @@ function make(name: string, attributes: Record<string, string>, ...children: Ele
  */
 export async function lockOn(tracker: HeadTracker, options: LockOnOptions = {}): Promise<boolean> {
   const { parent, signal } = options;
-  const text = { ...TEXT, ...options.text };
+  const own = wordsFor(options.language ? [options.language] : navigator.languages);
+  const given = options.text ?? {};
+  const text: LockOnText = {
+    looking: given.looking || own.looking,
+    lookingMore: given.lookingMore || own.lookingMore,
+    still: given.still || own.still,
+    locked: given.locked || own.locked,
+    stillMore: given.stillMore ?? '',
+    stuckMore: given.stuckMore ?? '',
+  };
   if (signal?.aborted || tracker.stopped) return false;
   if (tracker.lockOn === 1) return true;
 

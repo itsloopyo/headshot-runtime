@@ -117,15 +117,19 @@ signal source_changed(source: Source, message: String)
 ## Shown on the lock-on screen to a player who has not locked on after 6 seconds: the place to name the
 ## button that calls [method recenter] ("Or press R to lock on now.").
 @export var lock_on_hint := ""
-## The lock-on screen's words while no head is seen. Each of its words goes through [method Object.tr],
-## so a project's translations of them are used.
-@export var lock_on_looking := "Looking for your face"
-## Under [member lock_on_looking].
-@export var lock_on_looking_more := "Make sure the camera can see you."
-## The lock-on screen's words while a head is seen and the tracker waits for it to keep still.
-@export var lock_on_still := "Hold still and look at the dot"
-## The lock-on screen's words once locked on, for a moment before it goes.
-@export var lock_on_locked := "Tracking"
+## The lock-on screen's words while no head is seen. Empty: "Looking for your face", in the language
+## of [method TranslationServer.get_locale] (the addon has en, de, es, fr, it, ja, ko, nl, pl, pt, ru, tr,
+## uk, zh-Hans and zh-Hant, and uses English for any other). Words set here, and the hint, go through
+## [method Object.tr], so a project's own translations of them are used.
+@export var lock_on_looking := ""
+## Under [member lock_on_looking]. Empty: "Make sure the camera can see you.", in the player's language.
+@export var lock_on_looking_more := ""
+## The lock-on screen's words while a head is seen and the tracker waits for it to keep still. Empty:
+## "Hold still and look at the dot", in the player's language.
+@export var lock_on_still := ""
+## The lock-on screen's words once locked on, for a moment before it goes. Empty: "Tracking", in the
+## player's language.
+@export var lock_on_locked := ""
 ## The lock-on screen's mark, and its brackets once locked on.
 @export var lock_on_accent := Color(0.94, 0.65, 0.23)
 ## The lock-on screen's words and brackets.
@@ -397,7 +401,18 @@ func _show_lock(real_s: float, started: bool, tracking: bool) -> void:
 	_lock_screen.accent = lock_on_accent
 	_lock_screen.ink = lock_on_ink
 	_lock_screen.backdrop = lock_on_backdrop
-	_lock_screen.step(real_s, locking_on, lock_on, tracking, [lock_on_looking, lock_on_looking_more, lock_on_still, lock_on_locked, lock_on_hint])
+	_lock_screen.step(real_s, locking_on, lock_on, tracking, _lock_on_words())
+
+
+## The lock-on screen's words as shown: no head, under it, a head keeping still, locked on, and the hint.
+func _lock_on_words() -> Array:
+	var own := HeadshotLockOn.Words.for_language(TranslationServer.get_locale())
+	var words := []
+	for i in 4:
+		var given: String = [lock_on_looking, lock_on_looking_more, lock_on_still, lock_on_locked][i]
+		words.append(tr(given) if given else own[i])
+	words.append(tr(lock_on_hint) if lock_on_hint else "")
+	return words
 
 
 func _apply() -> void:

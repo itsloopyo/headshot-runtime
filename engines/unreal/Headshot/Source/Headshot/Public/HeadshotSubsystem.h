@@ -135,9 +135,16 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Headshot")
 	FText LockOnHint;
 
-	// The lock-on screen's other words.
+	// The lock-on screen's other words. Those left empty are the plugin's own, in the player's language.
 	UPROPERTY(BlueprintReadWrite, Category = "Headshot")
 	FHeadshotLockOnText LockOnText;
+
+	// The language of the lock-on screen's own words, as a tag such as "de" or "pt-BR". Empty: the current culture's in
+	// a game localized into more than one culture, otherwise the system's. The plugin has words for en, de, es, fr, it,
+	// ja, ko, nl, pl, pt (Brazilian), ru, tr, uk, zh-Hans and zh-Hant, and uses English for any other. Read when the
+	// lock-on screen comes up.
+	UPROPERTY(Config, BlueprintReadWrite, Category = "Headshot")
+	FString LockOnLanguage;
 
 	// The lock-on screen's colours: the mark (and the brackets once locked on), the words and brackets, and what covers
 	// the game until it locks on, which should stay translucent for the game to show through. Read from the game's
@@ -269,6 +276,7 @@ private:
 	// The frames read when the camera opened: no lock is waited for before its first.
 	uint64 FramesAtStart = 0;
 	TSharedPtr<SHeadshotLockOn> LockScreen;
+	FString LockScreenLanguage;
 	TWeakObjectPtr<UGameViewportClient> LockViewport;
 	double LockSteppedAt = 0;
 	float NoHeadFor = 0;

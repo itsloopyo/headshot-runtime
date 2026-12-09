@@ -1,0 +1,17 @@
+{
+  "en": { "looking": "Looking for your face", "lookingMore": "Make sure the camera can see you.", "still": "Hold still and look at the dot", "locked": "Tracking" },
+  "de": { "looking": "Dein Gesicht wird gesucht", "lookingMore": "Achte darauf, dass die Kamera dich sehen kann.", "still": "Halte still und schau auf den Punkt", "locked": "Tracking aktiv" },
+  "es": { "looking": "Buscando tu cara", "lookingMore": "Asegúrate de que la cámara pueda verte.", "still": "No te muevas y mira el punto", "locked": "Seguimiento activo" },
+  "fr": { "looking": "Recherche de votre visage", "lookingMore": "Vérifiez que la caméra peut vous voir.", "still": "Restez immobile et regardez le point", "locked": "Suivi actif" },
+  "it": { "looking": "Ricerca del tuo volto", "lookingMore": "Assicurati che la videocamera possa vederti.", "still": "Non muoverti e guarda il punto", "locked": "Tracciamento attivo" },
+  "ja": { "looking": "顔を探しています", "lookingMore": "カメラに顔が映っているか確認してください。", "still": "動かずに点を見てください", "locked": "トラッキング中" },
+  "ko": { "looking": "얼굴을 찾는 중", "lookingMore": "카메라에 얼굴이 보이는지 확인하세요.", "still": "움직이지 말고 점을 보세요", "locked": "추적 중" },
+  "nl": { "looking": "Op zoek naar je gezicht", "lookingMore": "Zorg dat de camera je kan zien.", "still": "Beweeg niet en kijk naar de stip", "locked": "Tracking actief" },
+  "pl": { "looking": "Szukam twojej twarzy", "lookingMore": "Upewnij się, że kamera cię widzi.", "still": "Nie ruszaj się i patrz na kropkę", "locked": "Śledzenie aktywne" },
+  "pt": { "looking": "Procurando seu rosto", "lookingMore": "Verifique se a câmera consegue ver você.", "still": "Não se mexa e olhe para o ponto", "locked": "Rastreamento ativo" },
+  "ru": { "looking": "Ищем ваше лицо", "lookingMore": "Убедитесь, что камера вас видит.", "still": "Не двигайтесь и смотрите на точку", "locked": "Отслеживание активно" },
+  "tr": { "looking": "Yüzün aranıyor", "lookingMore": "Kameranın seni görebildiğinden emin ol.", "still": "Kıpırdama ve noktaya bak", "locked": "Takip etkin" },
+  "uk": { "looking": "Шукаємо ваше обличчя", "lookingMore": "Переконайтеся, що камера вас бачить.", "still": "Не рухайтеся й дивіться на крапку", "locked": "Відстеження активне" },
+  "zh-Hans": { "looking": "正在寻找你的脸", "lookingMore": "请确保摄像头能看到你。", "still": "保持不动，看着圆点", "locked": "追踪中" },
+  "zh-Hant": { "looking": "正在尋找你的臉", "lookingMore": "請確認攝影機能看到你。", "still": "保持不動，看著圓點", "locked": "追蹤中" }
+}

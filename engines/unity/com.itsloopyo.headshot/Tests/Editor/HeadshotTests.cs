@@ -6,7 +6,7 @@
 // as crates/headshot-engine/tests/session.rs holds the C functions to it), a tracker's reticle marking where
 // the aim falls only while the head moves the view, a tracker handing on the centre levelled by the camera's tilt,
 // and a tracker in play mode freed when play mode ends. The golden and the levelled centre need HEADSHOT_REPLAY_HCR
-// naming the shake1-dedup clip.
+// naming the golden's clip (a .hcr from tools/record_hcr.py).
 
 using System;
 using System.Collections;
@@ -296,6 +296,30 @@ namespace Itsloopyo.Headshot.Tests
         }
 
         [Test]
+        public void TheLockOnScreenSpeaksThePlayersLanguageUnlessGivenWords()
+        {
+            var on = new GameObject("lock");
+            try
+            {
+                var screen = on.AddComponent<HeadshotLockOnScreen>();
+                var colours = new HeadshotLockOnColours();
+                foreach (var (language, want) in new[] { ("de-AT", "Dein Gesicht wird gesucht"), ("pt_BR", "Procurando seu rosto"), ("zh-TW", "正在尋找你的臉"), ("zh-Hans", "正在寻找你的脸"), ("xx", "Looking for your face") })
+                {
+                    screen.Clear();
+                    screen.Step(0.5f, true, 0, false, new HeadshotLockOnText(), colours, language);
+                    Assert.AreEqual(want, screen.Title, language);
+                }
+                screen.Clear();
+                screen.Step(0.5f, true, 0, false, new HeadshotLockOnText { looking = "Wo bist du?" }, colours, "de");
+                Assert.AreEqual(("Wo bist du?", "Achte darauf, dass die Kamera dich sehen kann."), (screen.Title, screen.More));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(on);
+            }
+        }
+
+        [Test]
         public void TheLockOnScreenSaysWhatToDoAndGoesOnceLockedOn()
         {
             var on = new GameObject("lock");
@@ -304,24 +328,24 @@ namespace Itsloopyo.Headshot.Tests
                 var screen = on.AddComponent<HeadshotLockOnScreen>();
                 var text = new HeadshotLockOnText { hint = "Or press R." };
                 var colours = new HeadshotLockOnColours();
-                screen.Step(0.3f, true, 0, false, text, colours);
+                screen.Step(0.3f, true, 0, false, text, colours, "en-GB");
                 Assert.IsFalse(screen.Shown, "a lock waited for a moment is not shown");
-                screen.Step(0.3f, true, 0, false, text, colours);
+                screen.Step(0.3f, true, 0, false, text, colours, "en-GB");
                 Assert.AreEqual((true, "Looking for your face"), (screen.Shown, screen.Title));
-                screen.Step(0.1f, true, 0.4f, true, text, colours);
+                screen.Step(0.1f, true, 0.4f, true, text, colours, "en-GB");
                 Assert.AreEqual(("Hold still and look at the dot", "", 0.4f), (screen.Title, screen.More, screen.Near));
-                screen.Step(0.4f, true, 0.4f, false, text, colours);
+                screen.Step(0.4f, true, 0.4f, false, text, colours, "en-GB");
                 Assert.AreEqual("Hold still and look at the dot", screen.Title, "a flicker of the head changes no words");
-                screen.Step(0.2f, true, 0, false, text, colours);
+                screen.Step(0.2f, true, 0, false, text, colours, "en-GB");
                 Assert.AreEqual("Looking for your face", screen.Title, "a head gone does");
-                screen.Step(6.1f, true, 0.2f, true, text, colours);
+                screen.Step(6.1f, true, 0.2f, true, text, colours, "en-GB");
                 Assert.AreEqual("Or press R.", screen.More);
-                screen.Step(0.1f, false, 1, true, text, colours);
+                screen.Step(0.1f, false, 1, true, text, colours, "en-GB");
                 Assert.AreEqual((true, true, "Tracking"), (screen.Shown, screen.Locked, screen.Title));
-                screen.Step(0.7f, false, 1, true, text, colours);
-                screen.Step(0.1f, false, 1, true, text, colours);
+                screen.Step(0.7f, false, 1, true, text, colours, "en-GB");
+                screen.Step(0.1f, false, 1, true, text, colours, "en-GB");
                 Assert.AreEqual((false, false), (screen.Shown, screen.enabled), "and gone");
-                screen.Step(0.1f, false, 1, true, text, colours);
+                screen.Step(0.1f, false, 1, true, text, colours, "en-GB");
                 Assert.IsFalse(screen.Shown, "a tracker with a centre shows nothing");
             }
             finally
@@ -335,7 +359,7 @@ namespace Itsloopyo.Headshot.Tests
         {
             const int gapMs = 230, frameCount = 89;
             string clipPath = Environment.GetEnvironmentVariable("HEADSHOT_REPLAY_HCR");
-            Assert.IsNotNull(clipPath, "HEADSHOT_REPLAY_HCR names the shake1-dedup clip");
+            Assert.IsNotNull(clipPath, "HEADSHOT_REPLAY_HCR names the golden's clip (a .hcr from tools/record_hcr.py)");
             var frames = new List<(bool tracking, string centre, bool kept, HeadshotPose? pose)>();
             int refused = 0;
             // (The tracker program's golden was made with the camera's tilt unmeasured.)
@@ -449,7 +473,7 @@ namespace Itsloopyo.Headshot.Tests
             yield return new EnterPlayMode();
             // (Read after entering play mode, whose domain reload loses the locals set before it.)
             string clipPath = Environment.GetEnvironmentVariable("HEADSHOT_REPLAY_HCR");
-            Assert.IsNotNull(clipPath, "HEADSHOT_REPLAY_HCR names the shake1-dedup clip");
+            Assert.IsNotNull(clipPath, "HEADSHOT_REPLAY_HCR names the golden's clip (a .hcr from tools/record_hcr.py)");
             var rig = new GameObject("Rig");
             var tracker = rig.AddComponent<HeadshotTracker>();
             tracker.pivot = new GameObject("Pivot").transform;

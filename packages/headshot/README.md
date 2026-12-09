@@ -180,7 +180,8 @@ out (a menu that aborts `signal` or stops the tracker) in case the camera never 
 
 | Option | What it is |
 |--------|------------|
-| `text` | The words, each replaceable: `looking`, `lookingMore`, `still`, `stillMore`, `stuckMore` and `locked`. `stuckMore` shows after 6 seconds of a head seen and no lock: say which key calls `recenter()`, which locks on at once. |
+| `text` | The words, each replaceable: `looking`, `lookingMore`, `still`, `stillMore`, `stuckMore` and `locked`. `stuckMore` shows after 6 seconds of a head seen and no lock: say which key calls `recenter()`, which locks on at once. Those not given are the package's own, in English, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian and Chinese (simplified and traditional). |
+| `language` | The language of the package's own words, as a tag such as `de` or `pt-BR`. Unset, the browser's languages in order, then English. Set it if the game has a language setting of its own. |
 | `accent` | The colour of the mark, and of the brackets once locked on: any CSS colour. Orange unless given. |
 | `ink` | The colour of the words and the brackets: any CSS colour. Off-white unless given. |
 | `backdrop` | What covers the game until it locks on: any CSS colour, translucent for the game to show through. Black at 60% unless given. |

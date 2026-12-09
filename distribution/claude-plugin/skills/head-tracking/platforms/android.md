@@ -86,7 +86,8 @@ If the app is shrunk with R8, its rules need
   that you did. The game's aim stays on the view as it was before the head moved it. While it gives false,
   ease the view back.
 - **Locking on.** While `prompt` is not `NONE`, draw a mark in the middle of the screen with "Hold
-  still and look at the dot" ("Looking for your face" while `tracking` is false), and `lockOn` as its progress.
+  still and look at the dot" ("Looking for your face" while `tracking` is false), and `lockOn` as its progress. The runtime's own translations of these words are in
+  `packages/headshot/src/lock-on-words.json`.
 - **Recenter.** `recenter()`, on a button in the game's own menu or HUD.
 - **The status.** `message` when `state` is `FAILED`; otherwise `state`, and "No face" while it is
   `STARTED` and `tracking` is false.

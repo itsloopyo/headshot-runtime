@@ -12,6 +12,9 @@
 #include "HeadshotAim.h"
 #include "HeadshotCameraModifier.h"
 #include "IXRTrackingSystem.h"
+#include "Internationalization/Culture.h"
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/TextLocalizationManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/SecureHash.h"
 #include "SHeadshotLockOn.h"
@@ -240,7 +243,14 @@ void UHeadshotSubsystem::ShowLock(float DeltaTime, bool bStarted, bool bTracking
 		TakeDownLock();
 		return;
 	}
-	if (!LockScreen) LockScreen = SNew(SHeadshotLockOn);
+	if (!LockScreen)
+	{
+		LockScreen = SNew(SHeadshotLockOn);
+		// (A game with no localization of its own stays in its native culture whatever the player's system is in.)
+		LockScreenLanguage = !LockOnLanguage.IsEmpty() ? LockOnLanguage
+			: FTextLocalizationManager::Get().GetLocalizedCultureNames(ELocalizationLoadFlags::Game).Num() > 1 ? FInternationalization::Get().GetCurrentLanguage()->GetName()
+			: FPlatformMisc::GetDefaultLanguage();
+	}
 	if (LockViewport.Get() != Viewport || !LockScreen->IsParentValid())
 	{
 		if (UGameViewportClient* Last = LockViewport.Get()) Last->RemoveViewportWidgetContent(LockScreen.ToSharedRef());
@@ -250,7 +260,7 @@ void UHeadshotSubsystem::ShowLock(float DeltaTime, bool bStarted, bool bTracking
 	LockScreen->Accent = LockOnAccent;
 	LockScreen->Ink = LockOnInk;
 	LockScreen->Backdrop = LockOnBackdrop;
-	LockScreen->Step(DeltaTime, bLockingOn, LockOn, bTracking, LockOnText, LockOnHint);
+	LockScreen->Step(DeltaTime, bLockingOn, LockOn, bTracking, LockOnText, LockOnHint, LockScreenLanguage);
 	if (!bLockingOn && !LockScreen->bShown) TakeDownLock();
 }
 

@@ -10,7 +10,7 @@
 // the subsystem's tests open a session, so they run only with HEADSHOT_GOLDEN set (tools/unreal_plugin.py --test sets it); in a game's
 // own test runs they say so and pass.
 //
-//     HEADSHOT_REPLAY_HCR=<universal-head-tracking/.lab/headshot-clips/shake1-dedup.hcr> pixi run -e native unreal-test
+//     HEADSHOT_REPLAY_HCR=<the golden's clip, a .hcr that tools/record_hcr.py recorded> pixi run -e native unreal-test
 
 #include "../HeadshotAim.h"
 #include "../SHeadshotLockOn.h"
@@ -102,28 +102,44 @@ bool FHeadshotLockOnTest::RunTest(const FString&)
 	const TSharedRef<SHeadshotLockOn> Screen = SNew(SHeadshotLockOn);
 	const FText Hint = FText::FromString(TEXT("Or press R."));
 	const FHeadshotLockOnText Text;
-	Screen->Step(0.3f, true, 0, false, Text, Hint);
+	Screen->Step(0.3f, true, 0, false, Text, Hint, TEXT("en-GB"));
 	TestFalse(TEXT("a lock waited for a moment is not shown"), Screen->bShown);
-	Screen->Step(0.3f, true, 0, false, Text, Hint);
+	Screen->Step(0.3f, true, 0, false, Text, Hint, TEXT("en-GB"));
 	TestTrue(TEXT("then it is"), Screen->bShown);
 	TestEqual(TEXT("no head"), Screen->Title.ToString(), FString(TEXT("Looking for your face")));
-	Screen->Step(0.1f, true, 0.4f, true, Text, Hint);
+	Screen->Step(0.1f, true, 0.4f, true, Text, Hint, TEXT("en-GB"));
 	TestEqual(TEXT("a head seen"), Screen->Title.ToString(), FString(TEXT("Hold still and look at the dot")));
 	TestTrue(TEXT("with no hint yet"), Screen->More.IsEmpty() && Screen->Near == 0.4f);
-	Screen->Step(0.4f, true, 0.4f, false, Text, Hint);
+	Screen->Step(0.4f, true, 0.4f, false, Text, Hint, TEXT("en-GB"));
 	TestEqual(TEXT("a flicker of the head changes no words"), Screen->Title.ToString(), FString(TEXT("Hold still and look at the dot")));
-	Screen->Step(0.2f, true, 0, false, Text, Hint);
+	Screen->Step(0.2f, true, 0, false, Text, Hint, TEXT("en-GB"));
 	TestEqual(TEXT("a head gone does"), Screen->Title.ToString(), FString(TEXT("Looking for your face")));
-	Screen->Step(6.1f, true, 0.2f, true, Text, Hint);
+	Screen->Step(6.1f, true, 0.2f, true, Text, Hint, TEXT("en-GB"));
 	TestEqual(TEXT("the hint"), Screen->More.ToString(), Hint.ToString());
-	Screen->Step(0.1f, false, 1, true, Text, Hint);
+	Screen->Step(0.1f, false, 1, true, Text, Hint, TEXT("en-GB"));
 	TestTrue(TEXT("locked on"), Screen->bShown && Screen->bLocked);
 	TestEqual(TEXT("and says so"), Screen->Title.ToString(), FString(TEXT("Tracking")));
-	Screen->Step(0.7f, false, 1, true, Text, Hint);
-	Screen->Step(0.1f, false, 1, true, Text, Hint);
+	Screen->Step(0.7f, false, 1, true, Text, Hint, TEXT("en-GB"));
+	Screen->Step(0.1f, false, 1, true, Text, Hint, TEXT("en-GB"));
 	TestFalse(TEXT("and gone"), Screen->bShown);
-	Screen->Step(0.1f, false, 1, true, Text, Hint);
+	Screen->Step(0.1f, false, 1, true, Text, Hint, TEXT("en-GB"));
 	TestFalse(TEXT("a tracker with a centre shows nothing"), Screen->bShown);
+		const FText NoHint;
+	for (const TPair<const TCHAR*, const TCHAR*>& Case : TArray<TPair<const TCHAR*, const TCHAR*>>{
+			{ TEXT("de-AT"), TEXT("Dein Gesicht wird gesucht") }, { TEXT("pt_BR"), TEXT("Procurando seu rosto") },
+			{ TEXT("zh-Hant"), TEXT("\u6b63\u5728\u5c0b\u627e\u4f60\u7684\u81c9") }, { TEXT("zh-Hans"), TEXT("\u6b63\u5728\u5bfb\u627e\u4f60\u7684\u8138") },
+			{ TEXT("xx"), TEXT("Looking for your face") } })
+	{
+		Screen->Clear();
+		Screen->Step(0.5f, true, 0, false, Text, NoHint, Case.Key);
+		TestEqual(FString::Printf(TEXT("the words for %s"), Case.Key), Screen->Title.ToString(), FString(Case.Value));
+	}
+	FHeadshotLockOnText Given;
+	Given.Looking = FText::FromString(TEXT("Wo bist du?"));
+	Screen->Clear();
+	Screen->Step(0.5f, true, 0, false, Given, NoHint, TEXT("de"));
+	TestEqual(TEXT("words given win"), Screen->Title.ToString(), FString(TEXT("Wo bist du?")));
+	TestEqual(TEXT("and the rest are the language's"), Screen->More.ToString(), FString(TEXT("Achte darauf, dass die Kamera dich sehen kann.")));
 	return true;
 }
 

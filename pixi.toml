@@ -32,8 +32,10 @@ build-js = { cmd = "docker compose run --build --rm node sh -c 'corepack enable 
 # its sights (demo-ads.test.mjs) and tutorial (demo-tutorial.test.mjs), and the mountain drive
 # (demo-driving.test.mjs).
 test-js = { cmd = "docker compose run --build --rm node node --test scripts/native.test.mjs scripts/fill.test.mjs scripts/lock-on.test.mjs scripts/electron-main.test.mjs scripts/pose-reads.test.mjs scripts/camera-tilt.test.mjs scripts/gravity.test.mjs scripts/demo-world.test.mjs scripts/demo-ads.test.mjs scripts/demo-tutorial.test.mjs scripts/demo-driving.test.mjs", depends-on = ["build-js"] }
-package = { depends-on = ["test-rust", "test-js"] }
-test = { depends-on = ["test-rust", "test-js", "lint"] }
+# The lock-on words each engine plugin carries are what tools/lock_on_words.py writes from the web package's.
+test-words = "docker compose run --build --rm python python -I tools/lock_on_words.py --check"
+package = { depends-on = ["test-rust", "test-js", "test-words"] }
+test = { depends-on = ["test-rust", "test-js", "test-words", "lint"] }
 # headshot-ffi as a static library for iOS and for the simulator on Apple silicon, into
 # swift/HeadshotARKit/build. A static library needs no linker, so it is built here like the rest.
 ios-lib = "docker compose run --build --rm rust sh -c 'cargo build --release --locked -p headshot-ffi --target aarch64-apple-ios --target aarch64-apple-ios-sim && for t in ios ios-sim; do d=swift/HeadshotARKit/build/aarch64-apple-$t; mkdir -p $d && cp /target/aarch64-apple-$t/release/libheadshot_ffi.a $d/ || exit 1; done && sh tools/crate-licenses.sh headshot-ffi aarch64-apple-ios swift/HeadshotARKit/build/licenses/rust && cp LICENSE THIRD-PARTY-NOTICES.md swift/HeadshotARKit/build/'"
@@ -95,16 +97,16 @@ unity-package = { cmd = "python -I tools/unity_package.py", depends-on = ["nativ
 c-library = { cmd = "python -I tools/c_library.py", depends-on = ["native-onnxruntime"] }
 # The package's editor tests in an editor of every Unity LTS line (tools/unity_test.py's LTS), each in its own project
 # under target/unity-test. Needs those editors (Unity Hub's folder, or UNITY_EDITORS), an activated Unity licence, and
-# HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+# HEADSHOT_REPLAY_HCR naming the golden's clip (a .hcr from tools/record_hcr.py).
 unity-test = { cmd = "python -I tools/unity_test.py", depends-on = ["unity-package"] }
 # The Unreal plugin for this machine (engines/unreal/Headshot), compiled by Unreal's BuildPlugin into
 # target/unreal/Headshot and put in the test project. Needs Unreal Engine 5.8 (UE_ROOT, or the launcher's place).
 unreal-plugin = { cmd = "python -I tools/unreal_plugin.py", depends-on = ["native-onnxruntime"] }
 # The plugin's automation tests in the test project (engines/unreal/Headshot/Source/Headshot/Private/Tests): the axes,
-# the golden with Unreal's own ONNX Runtime loaded, and the subsystem. Needs HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+# the golden with Unreal's own ONNX Runtime loaded, and the subsystem. Needs HEADSHOT_REPLAY_HCR naming the golden's clip (a .hcr from tools/record_hcr.py).
 unreal-test = { cmd = "python -I tools/unreal_plugin.py --test", depends-on = ["unreal-plugin"] }
 # The addon in Godot (engines/godot/project/tests/push_frames.gd): a recording's frames pushed in give the tracker
-# program's golden. Needs `godot` (4.3 or later) on the PATH, and HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+# program's golden. Needs `godot` (4.3 or later) on the PATH, and HEADSHOT_REPLAY_HCR naming the golden's clip (a .hcr from tools/record_hcr.py).
 godot-test = { cmd = "godot --headless --path engines/godot/project --import && godot --headless --path engines/godot/project --script res://tests/push_frames.gd", depends-on = ["godot-addon"] }
 # After a release (pixi run release), with its tag checked out and its workflow's draft made: the engine packages,
 # tested, the C library package and the Claude Code plugin that installs them all, added to the draft, which is then

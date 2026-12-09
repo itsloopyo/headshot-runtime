@@ -43,7 +43,8 @@ measured from the camera's first frames: `bCameraTilt` in the game's config turn
 | `bKeepCentre` | Save the centre in `GameUserSettings.ini`, per camera and field of view, and restore it when that camera opens. On by default. |
 | `bLockOnScreen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
 | `LockOnHint` | Shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). Empty by default. |
-| `LockOnText` | The lock-on screen's other words: `Looking`, `LookingMore`, `Still` and `Locked`. Each is a localizable text in the namespace `Headshot` until the game sets its own. |
+| `LockOnText` | The lock-on screen's other words: `Looking`, `LookingMore`, `Still` and `Locked`. Each left empty, as they are by default, shows the plugin's own words in the player's language (`LockOnLanguage`): English, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian and Chinese (simplified and traditional), and English for any other. |
+| `LockOnLanguage` | The language of the plugin's own words, as a tag such as `de` or `pt-BR`. Empty by default: the current culture's in a game localized into more than one culture, otherwise the system's. Read from the config section above, and may be set later; it is read when the lock-on screen comes up. |
 | `LockOnAccent`, `LockOnInk`, `LockOnBackdrop` | The lock-on screen's colours, linear: the mark (and the brackets once locked on), the words and brackets, and what covers the game until it locks on. Keep the backdrop translucent. Read from the config section above, and may be set later. |
 | `GetLockOn()` | How near the tracker is to its first centre: 0 with no head or one moving, rising while the head keeps still, exactly 1 once there is a centre. |
 | `IsLockingOn()` | The webcam is open and there is no centre yet. A good time to pause the game. |
@@ -106,7 +107,7 @@ golden test runs with NNE's loaded in the same process.
 ## Test
 
 ```sh
-HEADSHOT_REPLAY_HCR=<the shake1-dedup clip> pixi run -e native unreal-test
+HEADSHOT_REPLAY_HCR=<the golden's clip> pixi run -e native unreal-test
 ```
 
 The golden and subsystem tests open a session, so they run only when `HEADSHOT_GOLDEN` is set,
