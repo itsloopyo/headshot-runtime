@@ -69,7 +69,7 @@ const lockShown = () => !!tracker && !lockAside && (locking() || !!lockScreen);
 let said = '', saidUntil = 0, lessonWords = '';
 function showSaid() {
   const shown = said || (locking() ? '' : lessonWords), menuUp = !playing && !lockShown();
-  const noted = said || (tracker && !centred && menuUp ? 'Look at the middle of the screen and keep still to lock on.' : '');
+  const noted = said || (tracker && !centred && menuUp ? 'Hold still and look at the middle of the screen to lock on.' : '');
   if (hint.textContent !== shown) hint.textContent = shown;
   if (note.textContent !== noted) note.textContent = noted;
   hint.hidden = !shown || menuUp;
@@ -371,7 +371,7 @@ async function recenter() {
     if (tracker !== asked) return;
     throw e;
   }
-  if (tracker === asked && !(taken && onLock)) say(taken ? (first ? 'Locked on.' : 'Recentered.') : "Can't see your head. Try again.", 1800);
+  if (tracker === asked && !(taken && onLock)) say(taken ? (first ? 'Tracking.' : 'Recentered.') : "Can't see your head. Try again.", 1800);
 }
 recenterButton.onclick = recenter;
 
@@ -657,7 +657,7 @@ function showLock() {
     parent: $('lock'),
     signal: mine.signal,
     text: {
-      lookingMore: `Make sure the camera can see your face.${byFinger ? '' : ' Press Esc for the menu.'}`,
+      lookingMore: `Make sure the camera can see you.${byFinger ? '' : ' Press Esc for the menu.'}`,
       stuckMore: byFinger ? 'Or open the menu and tap Recenter.' : 'Or press Home to lock on now.',
     },
   }).then(() => {

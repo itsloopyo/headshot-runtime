@@ -337,7 +337,7 @@ End with:
 - where the credit is, word for word as you added it;
 - what is left for the user to do by hand, each step in full (the guide says which);
 - how to try it, as the guide says: run the game, turn head tracking on, look at the mark
-  in the middle of the screen and keep still until it says "Locked on" (the view does not move
+  in the middle of the screen and hold still until it says "Tracking" (the view does not move
   before that). Then check three things, which show a wrong axis at once. Turn your head left: the view
   turns left. Lean right: the view moves right. Lean toward the screen: the view moves forward.
   Last, look at the screen and press recenter: the view comes back to straight ahead;

@@ -72,6 +72,8 @@ namespace Itsloopyo.Headshot
         public bool lockOnScreen = true;
         [Tooltip("The lock-on screen's words.")]
         public HeadshotLockOnText lockOnText = new HeadshotLockOnText();
+        [Tooltip("The lock-on screen's colours.")]
+        public HeadshotLockOnColours lockOnColours = new HeadshotLockOnColours();
         /// <summary>The crosshair, or any UI element on a Screen Space canvas that marks where the player aims. The head
         /// turns the view and not the aim, so a crosshair fixed to the middle of the screen marks where the head looks.
         /// While the head moves the view, the element's pivot is put each frame on where the aim falls in the picture:
@@ -471,7 +473,7 @@ namespace Itsloopyo.Headshot
                 lockScreen.hideFlags = HideFlags.HideAndDontSave;
                 lockScreen.Clear();
             }
-            lockScreen.Step(Time.unscaledDeltaTime, LockingOn, LockOn, tracking, lockOnText);
+            lockScreen.Step(Time.unscaledDeltaTime, LockingOn, LockOn, tracking, lockOnText, lockOnColours);
         }
 
         void LateUpdate()

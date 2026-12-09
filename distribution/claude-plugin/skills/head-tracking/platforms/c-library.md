@@ -91,8 +91,8 @@ README says how each part is done; in short:
 - **The centre.** Unless the user chose not to keep it, keep it per camera and field of view, and give it back when that camera
   opens, as the README's "The centre" says.
 - **Locking on.** While the state is started and the poll's `lock_on` is under 1, leave the view
-  alone and draw a mark in the middle of the screen with "Look here and keep still" ("Looking for
-  you" while `tracking` is 0), `lock_on` as its progress, and the recenter key. Wait half a second
+  alone and draw a mark in the middle of the screen with "Hold still and look at the dot" ("Looking
+  for your face" while `tracking` is 0), `lock_on` as its progress, and the recenter key. Wait half a second
   before showing it, so that a kept centre does not flash it up.
 - **The status.** From `headshot_session_poll`'s state (loading, ready, starting, started,
   failed), its `tracking` (0 while started means no face), and the messages of the events the

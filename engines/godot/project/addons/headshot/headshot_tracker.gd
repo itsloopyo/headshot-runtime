@@ -117,6 +117,22 @@ signal source_changed(source: Source, message: String)
 ## Shown on the lock-on screen to a player who has not locked on after 6 seconds: the place to name the
 ## button that calls [method recenter] ("Or press R to lock on now.").
 @export var lock_on_hint := ""
+## The lock-on screen's words while no head is seen. Each of its words goes through [method Object.tr],
+## so a project's translations of them are used.
+@export var lock_on_looking := "Looking for your face"
+## Under [member lock_on_looking].
+@export var lock_on_looking_more := "Make sure the camera can see you."
+## The lock-on screen's words while a head is seen and the tracker waits for it to keep still.
+@export var lock_on_still := "Hold still and look at the dot"
+## The lock-on screen's words once locked on, for a moment before it goes.
+@export var lock_on_locked := "Tracking"
+## The lock-on screen's mark, and its brackets once locked on.
+@export var lock_on_accent := Color(0.94, 0.65, 0.23)
+## The lock-on screen's words and brackets.
+@export var lock_on_ink := Color(0.95, 0.94, 0.92)
+## What the lock-on screen covers the game with until it locks on; keep it translucent for the game to
+## show through.
+@export var lock_on_backdrop := Color(0, 0, 0, 0.5)
 ## An InputMap action that recenters when pressed; empty for none.
 @export var recenter_action: StringName = &""
 ## The crosshair, or any [Control] that marks where the player aims. The head turns the view and not
@@ -378,7 +394,10 @@ func _show_lock(real_s: float, started: bool, tracking: bool) -> void:
 			return
 		_lock_screen = HeadshotLockOn.new()
 		add_child(_lock_screen, false, Node.INTERNAL_MODE_BACK)
-	_lock_screen.step(real_s, locking_on, lock_on, tracking, lock_on_hint)
+	_lock_screen.accent = lock_on_accent
+	_lock_screen.ink = lock_on_ink
+	_lock_screen.backdrop = lock_on_backdrop
+	_lock_screen.step(real_s, locking_on, lock_on, tracking, [lock_on_looking, lock_on_looking_more, lock_on_still, lock_on_locked, lock_on_hint])
 
 
 func _apply() -> void:

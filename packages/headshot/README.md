@@ -60,7 +60,7 @@ const tracker = await startHeadTracker({
   onPose: () => {},
   onError: (e) => console.error(e),
 });
-await lockOn(tracker); // "Look here and keep still", until the tracker has the player's centre
+await lockOn(tracker); // "Hold still and look at the dot", until the tracker has the player's centre
 const DEG = Math.PI / 180;
 
 // camera: a three.js camera. Yaw and sway turn and move the other way on three.js's axes.
@@ -181,9 +181,16 @@ out (a menu that aborts `signal` or stops the tracker) in case the camera never 
 | Option | What it is |
 |--------|------------|
 | `text` | The words, each replaceable: `looking`, `lookingMore`, `still`, `stillMore`, `stuckMore` and `locked`. `stuckMore` shows after 6 seconds of a head seen and no lock: say which key calls `recenter()`, which locks on at once. |
-| `accent` | The colour of the mark, any CSS colour. |
+| `accent` | The colour of the mark, and of the brackets once locked on: any CSS colour. Orange unless given. |
+| `ink` | The colour of the words and the brackets: any CSS colour. Off-white unless given. |
+| `backdrop` | What covers the game until it locks on: any CSS colour, translucent for the game to show through. Black at 60% unless given. |
+| `font` | A CSS font family for the words. The system's unless given. |
 | `parent` | The element to cover, which needs a CSS position other than static. Unset, the whole window, over a full-screen game too. |
 | `signal` | An `AbortSignal` that takes the screen down and leaves the tracker running. |
+
+The four looks can also come from the page's CSS, as the custom properties `--headshot-accent`,
+`--headshot-ink`, `--headshot-backdrop` and `--headshot-font`, set on the screen's element
+(`headshot-lock-on`) or anywhere above it, `:root` included. An option given wins over the page.
 
 To draw your own, read `tracker.lockOn` each frame: 0 with no head or a moving one, rising while
 the head keeps still, and exactly 1 once there is a centre. Leave the view alone until then: a pose

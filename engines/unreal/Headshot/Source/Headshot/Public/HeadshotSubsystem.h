@@ -135,6 +135,21 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Headshot")
 	FText LockOnHint;
 
+	// The lock-on screen's other words.
+	UPROPERTY(BlueprintReadWrite, Category = "Headshot")
+	FHeadshotLockOnText LockOnText;
+
+	// The lock-on screen's colours: the mark (and the brackets once locked on), the words and brackets, and what covers
+	// the game until it locks on, which should stay translucent for the game to show through. Read from the game's
+	// config when the game starts (LockOnAccent=(R=1,G=0,B=0,A=1) under [/Script/Headshot.HeadshotSubsystem] in
+	// DefaultGame.ini), and may be set later.
+	UPROPERTY(Config, BlueprintReadWrite, Category = "Headshot")
+	FLinearColor LockOnAccent = FLinearColor(0.87f, 0.38f, 0.04f);
+	UPROPERTY(Config, BlueprintReadWrite, Category = "Headshot")
+	FLinearColor LockOnInk = FLinearColor(0.88f, 0.87f, 0.82f);
+	UPROPERTY(Config, BlueprintReadWrite, Category = "Headshot")
+	FLinearColor LockOnBackdrop = FLinearColor(0, 0, 0, 0.5f);
+
 	// How near the tracker is to its first centre: 0 with no head or one moving, up towards 1 while the head keeps
 	// still, and exactly 1 once there is a centre, taken or kept. 1 too while an OpenTrack sender is followed.
 	UFUNCTION(BlueprintPure, Category = "Headshot")

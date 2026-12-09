@@ -25,7 +25,7 @@ class Element {
     this.name = name;
   }
   classList = { add: (c) => this.classes.add(c) };
-  style = { setProperty: (k, v) => (this.props[k] = v) };
+  style = { setProperty: (k, v, priority) => (this.props[k] = priority ? `${v} !${priority}` : v) };
   setAttribute(k, v) {
     this.attributes[k] = v;
   }
@@ -73,14 +73,14 @@ test('says what to do, fills with the lock, and is gone once locked on', async (
   const locked = lockOn(t);
   assert.equal(screen().shown, true, 'over a full-screen game');
   draw(50);
-  assert.deepEqual(words(), ['Looking for you', 'Make sure the camera can see your face.']);
+  assert.deepEqual(words(), ['Looking for your face', 'Make sure the camera can see you.']);
   Object.assign(t, { tracking: true, lockOn: 0.5 });
   draw(50);
-  assert.deepEqual(words(), ['Look here and keep still', '']);
+  assert.deepEqual(words(), ['Hold still and look at the dot', '']);
   assert.equal(screen().props['--near'], '0.500');
   t.lockOn = 1;
   draw(50);
-  assert.deepEqual(words(), ['Locked on', '']);
+  assert.deepEqual(words(), ['Tracking', '']);
   assert.ok(screen().classes.has('locked'));
   draw(650);
   assert.ok(screen(), 'still up');
@@ -100,9 +100,9 @@ test('a flicker of the head changes no words, and a head gone does', () => {
   draw(100);
   t.tracking = false;
   draw(400);
-  assert.equal(words()[0], 'Look here and keep still');
+  assert.equal(words()[0], 'Hold still and look at the dot');
   draw(200);
-  assert.equal(words()[0], 'Looking for you');
+  assert.equal(words()[0], 'Looking for your face');
 });
 
 test('a head seen for 6 seconds with no lock is told the app\'s other way, in the app\'s words', () => {
@@ -112,6 +112,11 @@ test('a head seen for 6 seconds with no lock is told the app\'s other way, in th
   assert.deepEqual(words(), ['Stillhalten', 'Gleich']);
   draw(300);
   assert.deepEqual(words(), ['Stillhalten', 'Oder F9']);
+});
+
+test('the colours and font given are set on the screen over the page\'s own, and those not given are left to the page', () => {
+  lockOn(tracker(), { ink: 'white', backdrop: 'rgb(0 0 40 / 0.7)', font: 'Georgia, serif' });
+  assert.deepEqual(screen().props, { '--headshot-ink': 'white !important', '--headshot-backdrop': 'rgb(0 0 40 / 0.7) !important', '--headshot-font': 'Georgia, serif !important', '--near': '0' });
 });
 
 test('a tracker that stops, before or during, gives false and takes the screen down', async () => {
@@ -129,7 +134,7 @@ test('a signal takes the screen down at once, in the parent it was given', async
   const stop = new AbortController(), parent = new Element('div');
   const locked = lockOn(tracker(), { parent, signal: stop.signal, accent: 'red' });
   assert.equal(screen(parent).shown, false);
-  assert.equal(screen(parent).props['--accent'], 'red');
+  assert.equal(screen(parent).props['--headshot-accent'], 'red !important');
   draw(50);
   stop.abort();
   assert.equal(screen(parent), undefined);

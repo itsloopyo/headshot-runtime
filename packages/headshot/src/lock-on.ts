@@ -23,29 +23,37 @@ export interface LockOnOptions {
    *  CSS position other than static. */
   parent?: HTMLElement;
   text?: Partial<LockOnText>;
-  /** Any CSS colour: the mark, and the brackets once locked. */
+  /** Any CSS colour: the mark, and the brackets once locked. Unset, the page's `--headshot-accent`, else orange. */
   accent?: string;
+  /** Any CSS colour: the words and the brackets. Unset, the page's `--headshot-ink`, else off-white. */
+  ink?: string;
+  /** Any CSS colour, translucent for the game to show through: what covers the game until locked on. Unset, the page's
+   *  `--headshot-backdrop`, else black at 60%. */
+  backdrop?: string;
+  /** A CSS font family for the words. Unset, the page's `--headshot-font`, else the system's. */
+  font?: string;
   /** Takes the screen down, with the tracker left as it is. */
   signal?: AbortSignal;
 }
 
 const TEXT: LockOnText = {
-  looking: 'Looking for you',
-  lookingMore: 'Make sure the camera can see your face.',
-  still: 'Look here and keep still',
+  looking: 'Looking for your face',
+  lookingMore: 'Make sure the camera can see you.',
+  still: 'Hold still and look at the dot',
   stillMore: '',
   stuckMore: '',
-  locked: 'Locked on',
+  locked: 'Tracking',
 };
 
-/** How long "Locked on" shows. */
+/** How long `locked` shows. */
 const LOCKED_MS = 700;
 /** A head seen this long with no lock is told how to lock on by hand. */
 const STUCK_MS = 6000;
 /** A head lost for less than this is not told of, so a flicker does not change the words (or have them read out again). */
 const LOST_MS = 500;
 
-// (Important, as a page's own rules for what is in it would win over :host's otherwise.)
+// (Important, as a page's own rules for what is in it would win over :host's otherwise. The custom properties are not, so
+// a page's rules, or ones inherited from further up, can set them.)
 const CSS = `
 :host { 
   position: absolute !important;
@@ -65,9 +73,9 @@ const CSS = `
   overflow: hidden !important;
   container-type: size !important;
   pointer-events: none !important;
-  background: rgb(0 0 0 / 0.6) !important;
-  color: #f2f0ea !important;
-  font: 17px/1.35 system-ui, sans-serif !important;
+  background: var(--headshot-backdrop, rgb(0 0 0 / 0.6)) !important;
+  color: var(--headshot-ink, #f2f0ea) !important;
+  font: 17px/1.35 var(--headshot-font, system-ui, sans-serif) !important;
   letter-spacing: normal !important;
   text-transform: none !important;
   text-align: center !important;
@@ -76,9 +84,9 @@ const CSS = `
 :host(.window) { position: fixed !important; }
 :host(.locked) { background: transparent !important; }
 svg { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.8)); }
-circle { fill: var(--accent); stroke: none; }
+circle { fill: var(--headshot-accent, #f0a63a); stroke: none; }
 g { transform: scale(calc(1.4 - 0.8 * var(--near))); transition: transform 0.1s linear; }
-:host(.locked) g { transform: scale(0.5); stroke: var(--accent); transition: transform 0.15s ease-out; }
+:host(.locked) g { transform: scale(0.5); stroke: var(--headshot-accent, #f0a63a); transition: transform 0.15s ease-out; }
 div { position: absolute; left: 16px; right: 16px; top: calc(50% + 104px); text-shadow: 0 1px 6px #000; }
 strong { display: block; font-size: 30px; line-height: 1.2; }
 span { display: block; margin-top: 6px; }
@@ -110,7 +118,7 @@ function make(name: string, attributes: Record<string, string>, ...children: Ele
  * no clicks or keys.
  */
 export async function lockOn(tracker: HeadTracker, options: LockOnOptions = {}): Promise<boolean> {
-  const { parent, signal, accent = '#f0a63a' } = options;
+  const { parent, signal } = options;
   const text = { ...TEXT, ...options.text };
   if (signal?.aborted || tracker.stopped) return false;
   if (tracker.lockOn === 1) return true;
@@ -121,7 +129,9 @@ export async function lockOn(tracker: HeadTracker, options: LockOnOptions = {}):
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(CSS);
   root.adoptedStyleSheets = [sheet];
-  host.style.setProperty('--accent', accent);
+  for (const [name, value] of [['accent', options.accent], ['ink', options.ink], ['backdrop', options.backdrop], ['font', options.font]]) {
+    if (value !== undefined) host.style.setProperty(`--headshot-${name}`, value, 'important');
+  }
   host.style.setProperty('--near', '0');
   const words = document.createElement('div'), title = document.createElement('strong'), more = document.createElement('span');
   words.setAttribute('role', 'status');

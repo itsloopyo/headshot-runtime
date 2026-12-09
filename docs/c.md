@@ -48,7 +48,7 @@ while (headshot_session_next_event(session, &event, message, sizeof message) == 
 }
 headshot_poll poll = { sizeof poll };
 headshot_session_poll(session, &poll);
-// While poll.lock_on is under 1 there is no centre yet: show "Look here and keep still", and leave the view alone.
+// While poll.lock_on is under 1 there is no centre yet: show "Hold still and look at the dot", and leave the view alone.
 headshot_pose pose = { sizeof pose };
 if (poll.lock_on == 1 && headshot_session_pose_at(session, headshot_engine_now_ns(), &pose) == 1) {
     // pose.x, pose.y, pose.z in centimetres; pose.yaw, pose.pitch, pose.roll in degrees

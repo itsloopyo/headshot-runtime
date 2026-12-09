@@ -123,7 +123,7 @@ int main(int argc, char **argv) {
         if (seconds == 0 && loaded && listed) break;
         if (end != 0 && headshot_engine_now_ns() >= end) break;
 
-        // Until there is a centre, the game says "Look here and keep still", and leaves the view alone.
+        // Until there is a centre, the game says "Hold still and look at the dot", and leaves the view alone.
         headshot_poll now = { .size = sizeof now };
         if (headshot_session_poll(session, &now) != HEADSHOT_OK || now.state != HEADSHOT_STATE_STARTED) {
             wait_a_frame();
@@ -131,8 +131,8 @@ int main(int argc, char **argv) {
         }
         if (now.lock_on < 1) {
             int tenths = now.tracking ? (int)(now.lock_on * 10) : -2;
-            if (tenths != shown && tenths == -2) printf("looking for you: make sure the camera can see your face\n");
-            else if (tenths != shown) printf("look at the screen and keep still: %d%%\n", tenths * 10);
+            if (tenths != shown && tenths == -2) printf("looking for your face: make sure the camera can see you\n");
+            else if (tenths != shown) printf("hold still and look at the screen: %d%%\n", tenths * 10);
             shown = tenths;
             wait_a_frame();
             continue;

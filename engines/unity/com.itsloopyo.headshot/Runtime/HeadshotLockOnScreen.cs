@@ -10,12 +10,24 @@ namespace Itsloopyo.Headshot
     [Serializable]
     public sealed class HeadshotLockOnText
     {
-        public string looking = "Looking for you";
-        public string lookingMore = "Make sure the camera can see your face.";
-        public string still = "Look here and keep still";
+        public string looking = "Looking for your face";
+        public string lookingMore = "Make sure the camera can see you.";
+        public string still = "Hold still and look at the dot";
         [Tooltip("Shown to a player who has not locked on after 6 seconds: the place to name the button that recenters (\"Or press R to lock on now.\").")]
         public string hint = "";
-        public string locked = "Locked on";
+        public string locked = "Tracking";
+    }
+
+    /// <summary>The lock-on screen's colours, for a game to put in its own look.</summary>
+    [Serializable]
+    public sealed class HeadshotLockOnColours
+    {
+        [Tooltip("The mark, and the brackets once locked on.")]
+        public Color accent = new Color(0.94f, 0.65f, 0.23f);
+        [Tooltip("The words and the brackets.")]
+        public Color ink = new Color(0.95f, 0.94f, 0.92f);
+        [Tooltip("What covers the game until it locks on; keep it translucent for the game to show through.")]
+        public Color backdrop = new Color(0, 0, 0, 0.5f);
     }
 
     /// <summary>What a <see cref="HeadshotTracker"/> shows while it waits for its first centre: a mark to look at, and
@@ -26,14 +38,12 @@ namespace Itsloopyo.Headshot
     {
         // A lock waited for this long is shown. (A centre kept for the camera is taken up within it.)
         const float ShowAfter = 0.4f;
-        // How long "Locked on" shows.
+        // How long the locked words show.
         const float LockedFor = 0.7f;
         // A head seen this long with no lock is shown the hint.
         const float StuckAfter = 6f;
         // A head lost for less than this is not told of, so that a flicker does not change the words.
         const float LostAfter = 0.5f;
-        static readonly Color Ink = new Color(0.95f, 0.94f, 0.92f);
-        static readonly Color Accent = new Color(0.94f, 0.65f, 0.23f);
 
         internal bool Shown { get; private set; }
         internal bool Locked { get; private set; }
@@ -42,13 +52,15 @@ namespace Itsloopyo.Headshot
         internal string More { get; private set; } = "";
 
         float waited, seen, lost = float.PositiveInfinity, lockedFor;
+        HeadshotLockOnColours colours;
         GUIStyle style;
 
         void Awake() => useGUILayout = false;
 
         /// <summary>One frame: waiting for a lock or not, with lockOn from 0 to 1.</summary>
-        internal void Step(float delta, bool waiting, float lockOn, bool tracking, HeadshotLockOnText text)
+        internal void Step(float delta, bool waiting, float lockOn, bool tracking, HeadshotLockOnText text, HeadshotLockOnColours colours)
         {
+            this.colours = colours;
             if (waiting)
             {
                 Locked = false;
@@ -87,11 +99,11 @@ namespace Itsloopyo.Headshot
             // (Laid out for a picture 720 high, and never too small to read.)
             float u = Mathf.Max(Mathf.Min(w, h) / 720f, 0.5f);
             var middle = new Vector2(w, h) / 2;
-            if (!Locked) Fill(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.5f));
+            if (!Locked) Fill(new Rect(0, 0, w, h), colours.backdrop);
             float reach = 66 * u * (Locked ? 0.5f : 1.4f - 0.8f * Near), thick = 5 * u;
             Brackets(middle, reach, thick, 1.5f * u, new Color(0, 0, 0, 0.6f));
-            Brackets(middle, reach, thick, 0, Locked ? Accent : Ink);
-            GUI.DrawTexture(new Rect(middle.x - 6 * u, middle.y - 6 * u, 12 * u, 12 * u), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Accent, 0, 6 * u);
+            Brackets(middle, reach, thick, 0, Locked ? colours.accent : colours.ink);
+            GUI.DrawTexture(new Rect(middle.x - 6 * u, middle.y - 6 * u, 12 * u, 12 * u), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, colours.accent, 0, 6 * u);
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = true, padding = new RectOffset(), margin = new RectOffset() };
             float top = middle.y + 108 * u;
             top += Say(Title, top, 32 * u, FontStyle.Bold, u);
@@ -124,7 +136,7 @@ namespace Itsloopyo.Headshot
             float margin = 16 * u, width = Screen.width - 2 * margin, height = style.CalcHeight(content, width);
             style.normal.textColor = new Color(0, 0, 0, 0.8f);
             style.Draw(new Rect(margin + 1.5f * u, top + 1.5f * u, width, height), content, false, false, false, false);
-            style.normal.textColor = Ink;
+            style.normal.textColor = colours.ink;
             style.Draw(new Rect(margin, top, width, height), content, false, false, false, false);
             return height;
         }

@@ -43,6 +43,8 @@ measured from the camera's first frames: `bCameraTilt` in the game's config turn
 | `bKeepCentre` | Save the centre in `GameUserSettings.ini`, per camera and field of view, and restore it when that camera opens. On by default. |
 | `bLockOnScreen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
 | `LockOnHint` | Shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). Empty by default. |
+| `LockOnText` | The lock-on screen's other words: `Looking`, `LookingMore`, `Still` and `Locked`. Each is a localizable text in the namespace `Headshot` until the game sets its own. |
+| `LockOnAccent`, `LockOnInk`, `LockOnBackdrop` | The lock-on screen's colours, linear: the mark (and the brackets once locked on), the words and brackets, and what covers the game until it locks on. Keep the backdrop translucent. Read from the config section above, and may be set later. |
 | `GetLockOn()` | How near the tracker is to its first centre: 0 with no head or one moving, rising while the head keeps still, exactly 1 once there is a centre. |
 | `IsLockingOn()` | The webcam is open and there is no centre yet. A good time to pause the game. |
 | `bApplyToView` | Turn and move the first local player's view. On by default; off, the game reads `GetPose` and applies it itself. |
@@ -62,7 +64,7 @@ show. If no head is seen for 10 seconds it goes away until one is, so a covered 
 the game. It draws over the game's menus too: turn `bLockOnScreen` off while one is open if you would
 rather it waited. To draw your own, set
 `bLockOnScreen` to false (or `bLockOnScreen=False` in the config section above) and read
-`IsLockingOn`, `GetLockOn` and `GetStatus`. Its words are localizable, in the namespace `Headshot`.
+`IsLockingOn`, `GetLockOn` and `GetStatus`.
 
 The view is moved by a camera modifier on the first local player's camera manager, after the camera
 manager has placed the camera, so spring arms and other camera code do not undo it, and it never

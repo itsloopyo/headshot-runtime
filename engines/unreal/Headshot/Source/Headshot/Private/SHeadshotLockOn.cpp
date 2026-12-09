@@ -9,20 +9,16 @@
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 
-#define LOCTEXT_NAMESPACE "Headshot"
-
 namespace HeadshotLockOn
 {
 // A lock waited for this long is shown. (A centre kept for the camera is taken up within it.)
 constexpr float ShowAfter = 0.4f;
-// How long "Locked on" shows.
+// How long the locked words show.
 constexpr float LockedOnFor = 0.7f;
 // A head seen this long with no lock is shown the hint.
 constexpr float StuckAfter = 6.f;
 // A head lost for less than this is not told of, so that a flicker does not change the words.
 constexpr float LostAfter = 0.5f;
-const FLinearColor Ink(0.88f, 0.87f, 0.82f);
-const FLinearColor Accent(0.87f, 0.38f, 0.04f);
 }
 
 void SHeadshotLockOn::Construct(const FArguments&)
@@ -32,7 +28,7 @@ void SHeadshotLockOn::Construct(const FArguments&)
 	SetVisibility(EVisibility::Collapsed);
 }
 
-void SHeadshotLockOn::Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FText& Hint)
+void SHeadshotLockOn::Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FHeadshotLockOnText& Text, const FText& Hint)
 {
 	using namespace HeadshotLockOn;
 	if (bWaiting)
@@ -46,14 +42,14 @@ void SHeadshotLockOn::Step(float DeltaTime, bool bWaiting, float LockOn, bool bT
 		Lost = bTracking ? 0.f : FMath::Min(Lost, LostAfter) + DeltaTime;
 		if (bTracking) Seen += DeltaTime;
 		const bool bLooking = Lost >= LostAfter;
-		Title = bLooking ? LOCTEXT("Looking", "Looking for you") : LOCTEXT("Still", "Look here and keep still");
-		More = bLooking ? LOCTEXT("LookingMore", "Make sure the camera can see your face.") : Seen > StuckAfter ? Hint : FText::GetEmpty();
+		Title = bLooking ? Text.Looking : Text.Still;
+		More = bLooking ? Text.LookingMore : Seen > StuckAfter ? Hint : FText::GetEmpty();
 	}
 	else if (bShown && LockOn == 1.f && LockedFor < LockedOnFor)
 	{
 		bLocked = true;
 		LockedFor += DeltaTime;
-		Title = LOCTEXT("Locked", "Locked on");
+		Title = Text.Locked;
 		More = FText::GetEmpty();
 	}
 	else
@@ -84,7 +80,7 @@ int32 SHeadshotLockOn::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
 	{
 		FSlateDrawElement::MakeBox(Out, At, Geometry.ToPaintGeometry(Extent, FSlateLayoutTransform(Centre - Extent / 2.f)), Brush, ESlateDrawEffect::None, Colour);
 	};
-	if (!bLocked) Box(White, Layer, Middle, Size, FLinearColor(0, 0, 0, 0.5f));
+	if (!bLocked) Box(White, Layer, Middle, Size, Backdrop);
 	const float Reach = 66 * U * (bLocked ? 0.5f : 1.4f - 0.8f * Near), Arm = Reach * 0.4f, Thick = 5 * U;
 	for (const bool bEdge : { true, false })
 	{
@@ -124,4 +120,3 @@ int32 SHeadshotLockOn::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
 	return Layer + 2;
 }
 
-#undef LOCTEXT_NAMESPACE

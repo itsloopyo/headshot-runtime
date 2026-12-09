@@ -247,7 +247,10 @@ void UHeadshotSubsystem::ShowLock(float DeltaTime, bool bStarted, bool bTracking
 		Viewport->AddViewportWidgetContent(LockScreen.ToSharedRef(), 10000);
 		LockViewport = Viewport;
 	}
-	LockScreen->Step(DeltaTime, bLockingOn, LockOn, bTracking, LockOnHint);
+	LockScreen->Accent = LockOnAccent;
+	LockScreen->Ink = LockOnInk;
+	LockScreen->Backdrop = LockOnBackdrop;
+	LockScreen->Step(DeltaTime, bLockingOn, LockOn, bTracking, LockOnText, LockOnHint);
 	if (!bLockingOn && !LockScreen->bShown) TakeDownLock();
 }
 

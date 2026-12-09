@@ -100,7 +100,7 @@ still for a second and a half, and again when you call `headshot_session_recente
 moving, rising while the head keeps still, and exactly 1 once there is a centre or an OpenTrack
 sender is followed. While the state is started and `lock_on` is under 1, leave the view where it
 stands (a pose from then is the camera's view of the head), and show the player a mark in the
-middle of the screen with "Look here and keep still", and `lock_on` as its progress. Name the
+middle of the screen with "Hold still and look at the dot", and `lock_on` as its progress. Name the
 button that recenters too: pressing it locks on at once. `example.c` waits the same way.
 
 To start later sessions

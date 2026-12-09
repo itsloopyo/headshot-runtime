@@ -85,8 +85,8 @@ If the app is shrunk with R8, its rules need
   user which you took. If none matches, work it out from SKILL.md's three checks in step 7, and say
   that you did. The game's aim stays on the view as it was before the head moved it. While it gives false,
   ease the view back.
-- **Locking on.** While `prompt` is not `NONE`, draw a mark in the middle of the screen with "Look
-  here and keep still" ("Looking for you" while `tracking` is false), and `lockOn` as its progress.
+- **Locking on.** While `prompt` is not `NONE`, draw a mark in the middle of the screen with "Hold
+  still and look at the dot" ("Looking for your face" while `tracking` is false), and `lockOn` as its progress.
 - **Recenter.** `recenter()`, on a button in the game's own menu or HUD.
 - **The status.** `message` when `state` is `FAILED`; otherwise `state`, and "No face" while it is
   `STARTED` and `tracking` is false.

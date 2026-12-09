@@ -41,7 +41,7 @@ centre.setSensor(qw, qx, qy, qz, displayRotationDeg, headingTrusted = true) // S
 val step = centre.step(read.pose, frameDisplayRotationDeg)
 if (step.taken != HeadshotCentre.Taken.No) tracker.restartSmoothing()
 val pose = tracker.smooth(step.pose)
-// centre.pending() is the recenter waiting on a still head: while it is set, show "Look here and keep still",
+// centre.pending() is the recenter waiting on a still head: while it is set, show "Hold still and look at the dot",
 // with centre.lockOn() (0 to 1) as its progress.
 
 centre.request(HeadshotCentre.Reason.MANUAL) // timed from the next frame

@@ -72,7 +72,8 @@ the middle: there it already marks the aim.
   (empty for Automatic) before `TurnOn()`.
 - Locking on: the subsystem shows its own lock-on screen (`bLockOnScreen`, on by default) and
   leaves the view alone until it has locked on. Set `LockOnHint` to name the recenter key ("Or
-  press R to lock on now."). `IsLockingOn()` is true meanwhile: pause on it if the game has to
+  press R to lock on now."). The other words are in `LockOnText`, and the colours are
+  `LockOnAccent`, `LockOnInk` and `LockOnBackdrop`. `IsLockingOn()` is true meanwhile: pause on it if the game has to
   wait.
 - The status: `GetStatus()` and `GetStatusMessage()` hold the state and why, and
   `OnStatusChanged` says when they change: read the two once after binding.

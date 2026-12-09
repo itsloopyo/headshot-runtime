@@ -35,6 +35,7 @@ camera tilt net, which is not a Headshot model: it is under CC BY 4.0 (copyright
 | `keepCentre` | Save the centre in `PlayerPrefs`, per camera and field of view, and restore it when that camera opens. |
 | `lockOnScreen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
 | `lockOnText` | The lock-on screen's words. `hint` is empty by default, and is shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). |
+| `lockOnColours` | The lock-on screen's colours: `accent` for the mark (and the brackets once locked on), `ink` for the words and brackets, and `backdrop` for what covers the game until it locks on. Keep the backdrop translucent. |
 | `LockOn` | How near the tracker is to its first centre: 0 with no head or one moving, rising while the head keeps still, exactly 1 once there is a centre. |
 | `LockingOn` | The webcam is open and there is no centre yet. A good time to pause the game. |
 | `TurnOn()`, `TurnOff()`, `Recenter()`, `SetSmoothing(filter, amount)` | Bind `Recenter()` to an action in the game's input. |

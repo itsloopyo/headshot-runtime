@@ -15,7 +15,7 @@
 
   function draw() {
     const p = tracker.poseAt();
-    out.textContent = p ? `yaw ${p.yaw.toFixed(1)}  pitch ${p.pitch.toFixed(1)}  roll ${p.roll.toFixed(1)}\nx ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)} cm` : 'Looking for you...';
+    out.textContent = p ? `yaw ${p.yaw.toFixed(1)}  pitch ${p.pitch.toFixed(1)}  roll ${p.roll.toFixed(1)}\nx ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)} cm` : 'Looking for your face...';
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);

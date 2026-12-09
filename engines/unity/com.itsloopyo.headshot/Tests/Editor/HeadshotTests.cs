@@ -303,24 +303,25 @@ namespace Itsloopyo.Headshot.Tests
             {
                 var screen = on.AddComponent<HeadshotLockOnScreen>();
                 var text = new HeadshotLockOnText { hint = "Or press R." };
-                screen.Step(0.3f, true, 0, false, text);
+                var colours = new HeadshotLockOnColours();
+                screen.Step(0.3f, true, 0, false, text, colours);
                 Assert.IsFalse(screen.Shown, "a lock waited for a moment is not shown");
-                screen.Step(0.3f, true, 0, false, text);
-                Assert.AreEqual((true, "Looking for you"), (screen.Shown, screen.Title));
-                screen.Step(0.1f, true, 0.4f, true, text);
-                Assert.AreEqual(("Look here and keep still", "", 0.4f), (screen.Title, screen.More, screen.Near));
-                screen.Step(0.4f, true, 0.4f, false, text);
-                Assert.AreEqual("Look here and keep still", screen.Title, "a flicker of the head changes no words");
-                screen.Step(0.2f, true, 0, false, text);
-                Assert.AreEqual("Looking for you", screen.Title, "a head gone does");
-                screen.Step(6.1f, true, 0.2f, true, text);
+                screen.Step(0.3f, true, 0, false, text, colours);
+                Assert.AreEqual((true, "Looking for your face"), (screen.Shown, screen.Title));
+                screen.Step(0.1f, true, 0.4f, true, text, colours);
+                Assert.AreEqual(("Hold still and look at the dot", "", 0.4f), (screen.Title, screen.More, screen.Near));
+                screen.Step(0.4f, true, 0.4f, false, text, colours);
+                Assert.AreEqual("Hold still and look at the dot", screen.Title, "a flicker of the head changes no words");
+                screen.Step(0.2f, true, 0, false, text, colours);
+                Assert.AreEqual("Looking for your face", screen.Title, "a head gone does");
+                screen.Step(6.1f, true, 0.2f, true, text, colours);
                 Assert.AreEqual("Or press R.", screen.More);
-                screen.Step(0.1f, false, 1, true, text);
-                Assert.AreEqual((true, true, "Locked on"), (screen.Shown, screen.Locked, screen.Title));
-                screen.Step(0.7f, false, 1, true, text);
-                screen.Step(0.1f, false, 1, true, text);
+                screen.Step(0.1f, false, 1, true, text, colours);
+                Assert.AreEqual((true, true, "Tracking"), (screen.Shown, screen.Locked, screen.Title));
+                screen.Step(0.7f, false, 1, true, text, colours);
+                screen.Step(0.1f, false, 1, true, text, colours);
                 Assert.AreEqual((false, false), (screen.Shown, screen.enabled), "and gone");
-                screen.Step(0.1f, false, 1, true, text);
+                screen.Step(0.1f, false, 1, true, text, colours);
                 Assert.IsFalse(screen.Shown, "a tracker with a centre shows nothing");
             }
             finally

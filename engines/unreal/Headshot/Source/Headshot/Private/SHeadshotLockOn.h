@@ -4,11 +4,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "HeadshotTypes.h"
 #include "Widgets/SLeafWidget.h"
 
 // What the subsystem shows over the game while the tracker waits for its first centre: a mark to look at, and brackets
 // that close in on it while the player keeps still. The subsystem makes it, steps it and puts it on the viewport. It
-// takes no input. Its words are localizable texts in the namespace Headshot.
+// takes no input. Its words and colours are the subsystem's.
 class SHeadshotLockOn : public SLeafWidget
 {
 public:
@@ -18,7 +19,7 @@ public:
 	void Construct(const FArguments& Args);
 
 	// One frame: waiting for a lock or not, with LockOn from 0 to 1.
-	void Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FText& Hint);
+	void Step(float DeltaTime, bool bWaiting, float LockOn, bool bTracking, const FHeadshotLockOnText& Text, const FText& Hint);
 	void Clear();
 
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
@@ -29,6 +30,9 @@ public:
 	float Near = 0;
 	FText Title;
 	FText More;
+	FLinearColor Accent = FLinearColor(0.87f, 0.38f, 0.04f);
+	FLinearColor Ink = FLinearColor(0.88f, 0.87f, 0.82f);
+	FLinearColor Backdrop = FLinearColor(0, 0, 0, 0.5f);
 
 private:
 	float Waited = 0;
