@@ -1,6 +1,6 @@
 {
   "name": "com.itsloopyo.headshot",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "displayName": "Headshot head tracking",
   "description": "Webcam head tracking inside the game: a HeadshotTracker component turns and leans the camera with the player's head.",
   "unity": "2021.3",

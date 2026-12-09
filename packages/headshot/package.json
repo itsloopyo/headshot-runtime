@@ -1,6 +1,6 @@
 {
   "name": "@itsloopyo/headshot",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "description": "Head tracking with the Headshot models: 6DoF head pose from a webcam, in the browser and natively beside a desktop app",
   "license": "SEE LICENSE IN dist/LICENSE",
   "author": "itsloopyo",
