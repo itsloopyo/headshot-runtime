@@ -6,7 +6,7 @@
 //! a session freed while it loads or opens its camera lets the next one load, and the camera
 //! (the recording, with the replay feature) starts, stops and starts again.
 //!
-//!     HEADSHOT_REPLAY_HCR=<universal-head-tracking/.lab/headshot-clips/shake1-dedup.hcr> HEADSHOT_ORT=<the ONNX Runtime library>
+//!     HEADSHOT_REPLAY_HCR=<the golden's clip, a .hcr that tools/record_hcr.py recorded> HEADSHOT_ORT=<the ONNX Runtime library>
 //!     cargo test --release -p headshot-engine --features replay --test session -- --ignored --nocapture
 
 #![cfg(feature = "replay")]

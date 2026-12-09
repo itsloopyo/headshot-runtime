@@ -10,7 +10,7 @@ others did; the tally comes last.
     python -I tools/unity_test.py
 
 Run after pixi run -e native unity-package (pixi run -e native unity-test does both). Needs HEADSHOT_REPLAY_HCR naming
-the shake1-dedup clip, an activated Unity licence, and for each line in LTS an editor installed where Unity Hub puts
+the golden's clip (a .hcr from tools/record_hcr.py), an activated Unity licence, and for each line in LTS an editor installed where Unity Hub puts
 them or in a folder that UNITY_EDITORS names (several separated by the system's path separator), as
 <folder>/<version>/; the newest installed release of each line is the one run.
 """
@@ -172,7 +172,7 @@ def run(editor: Path, expected: set[tuple[str, str]]) -> list[str]:
 def main() -> None:
     clip = os.environ.get("HEADSHOT_REPLAY_HCR")
     if not clip or not Path(clip).is_file():
-        sys.exit("HEADSHOT_REPLAY_HCR names the shake1-dedup clip the golden test pushes in")
+        sys.exit("HEADSHOT_REPLAY_HCR names the golden's clip (a .hcr from tools/record_hcr.py) the golden test pushes in")
     minimum = json.loads((PACKAGE / "package.json").read_text(encoding="utf-8"))["unity"]
     if minimum != LTS[0]:
         sys.exit(f"package.json says Unity {minimum} or later and the oldest LTS line tested is {LTS[0]}: make them agree")

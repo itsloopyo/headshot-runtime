@@ -6,7 +6,7 @@
 //! view, a second recenter and a kept centre at the wrong field of view, asked at set frames,
 //! with smoothing off.
 //!
-//!     HEADSHOT_REPLAY_HCR=<universal-head-tracking/.lab/headshot-clips/shake1-dedup.hcr> HEADSHOT_ORT=<the ONNX Runtime library>
+//!     HEADSHOT_REPLAY_HCR=<the golden's clip, a .hcr that tools/record_hcr.py recorded> HEADSHOT_ORT=<the ONNX Runtime library>
 //!     cargo test --release -p headshot-native --features replay --test golden -- --ignored --nocapture
 //!
 //! (In release: a debug build reads a tracked frame in more than the 230 ms between frames.)

@@ -8,7 +8,7 @@ puts that in the test project (engines/unreal/project/Plugins/Headshot).
 
 Run where `cargo` builds for this machine (pixi run -e native unreal-plugin), after pixi run -e native
 native-onnxruntime. Needs Unreal Engine 5.8 at UE_ROOT, or where Epic's launcher installs it. --test needs
-HEADSHOT_REPLAY_HCR naming the shake1-dedup clip.
+HEADSHOT_REPLAY_HCR naming the golden's clip (a .hcr from tools/record_hcr.py).
 """
 import json
 import os
@@ -82,7 +82,7 @@ def build() -> None:
 def test() -> None:
     clip = os.environ.get("HEADSHOT_REPLAY_HCR")
     if not clip:
-        sys.exit("HEADSHOT_REPLAY_HCR names the shake1-dedup clip the golden test pushes in")
+        sys.exit("HEADSHOT_REPLAY_HCR names the golden's clip (a .hcr from tools/record_hcr.py) the golden test pushes in")
     ue = unreal()
     report = WORK / "report"
     fresh(report, WORK)
