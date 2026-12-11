@@ -1,8 +1,8 @@
 name: release
 
 # A vX.Y.Z tag, pushed by `pixi run release`, builds every part on the system it needs and makes
-# that tag's GitHub Release as a draft. `pixi run -e native publish-engines <tag>`, on a Windows
-# machine with the game engines, adds the engine packages and the Claude Code plugin and publishes it.
+# that tag's GitHub Release as a draft. `pixi run release` waits for it, then on that Windows
+# machine with the game engines adds the engine packages and the Claude Code plugin and publishes it.
 # Run by hand on a branch, it builds every part and publishes nothing.
 on:
   push:

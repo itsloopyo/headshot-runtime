@@ -2,15 +2,27 @@
 # Copyright (c) 2026 itsloopyo
 """Cuts a release: runs the whole suite, bumps the version the npm package and the crates share,
 commits that, tags it vX.Y.Z and pushes main and the tag. The tag starts
-.github/workflows/release.yml, which builds everything and makes the GitHub Release as a draft;
-`pixi run -e native publish-engines vX.Y.Z` then adds the engine packages and the plugin, and
-publishes it.
+.github/workflows/release.yml, which builds everything and makes the GitHub Release as a draft.
+This waits for it, then runs `pixi run -e native publish-engines vX.Y.Z`, which adds the engine
+packages and the plugin, and publishes it.
 
     pixi run release patch|minor|major
+
+The engine tests run here, on Windows, so it needs the golden's clip and the Unity editors. Each
+is taken from the environment, or from this clone's git config, set once:
+
+    git config headshot.replayHcr <the golden's clip>       (or HEADSHOT_REPLAY_HCR)
+    git config headshot.unityEditors <the editors' folder>  (or UNITY_EDITORS; only when they are
+                                                             not in Unity Hub's folder)
 """
+import json
+import os
+import platform
 import re
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +41,52 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def engine_settings() -> dict[str, str]:
+    """The environment the engine tests run in."""
+    env = dict(os.environ)
+    for name, key in (("HEADSHOT_REPLAY_HCR", "headshot.replayHcr"), ("UNITY_EDITORS", "headshot.unityEditors")):
+        kept = subprocess.run(["git", "config", "--get", key], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+        if not env.get(name) and kept:
+            env[name] = kept
+    clip = env.get("HEADSHOT_REPLAY_HCR")
+    if not clip or not Path(clip).is_file():
+        fail(f"the engine tests need the golden's clip, and it is {clip or 'not set'}: git config headshot.replayHcr <the .hcr>")
+    return env
+
+
+def wait_for_workflow(tag: str) -> None:
+    commit = git("rev-parse", "HEAD")
+    asked = time.monotonic()
+    while True:
+        # (The run takes a few seconds to appear after the push.)
+        runs = json.loads(subprocess.run(["gh", "run", "list", "--workflow", "release.yml", "--commit", commit, "--event", "push",
+                                          "--json", "databaseId"], cwd=ROOT, check=True, capture_output=True, text=True).stdout)
+        if runs:
+            break
+        if time.monotonic() - asked > 300:
+            fail(f"{tag} is pushed, and GitHub started no release workflow for it within five minutes")
+        time.sleep(5)
+    run = str(runs[0]["databaseId"])
+    print(f"release: pushed {tag}; waiting for its release workflow, https://github.com/itsloopyo/headshot-runtime/actions/runs/{run}", flush=True)
+    finish = f"check {tag} out and finish with: pixi run -e native publish-engines {tag}"
+    unanswered = 0
+    while True:
+        asked = subprocess.run(["gh", "run", "view", run, "--json", "status,conclusion"], cwd=ROOT, capture_output=True, text=True)
+        # (An hour of asking meets a dropped connection now and then.)
+        unanswered = unanswered + 1 if asked.returncode != 0 else 0
+        if unanswered == 10:
+            fail(f"GitHub could not be asked about the release workflow: {asked.stderr.strip()}\nOnce it has succeeded, {finish}")
+        if not unanswered:
+            state = json.loads(asked.stdout)
+            if state["status"] == "completed":
+                break
+        time.sleep(30)
+    if state["conclusion"] != "success":
+        fail(f"the release workflow ended in {state['conclusion']}, so {tag} is a tag with no published release. Fix it and release the next patch")
+    if git("rev-parse", "HEAD") != git("rev-parse", f"{tag}^{{commit}}"):
+        fail(f"this checkout moved off {tag} while its workflow ran: {finish}")
+
+
 def replaced_once(path: Path, pattern: str, replacement: str) -> str:
     new, count = re.subn(pattern, replacement, path.read_text(encoding="utf-8"), count=1, flags=re.MULTILINE)
     if count != 1:
@@ -40,13 +98,22 @@ def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in ("major", "minor", "patch"):
         fail("say which part to bump: pixi run release patch|minor|major")
     bump = sys.argv[1]
+    if platform.system() != "Windows":
+        fail("the engine packages are built and tested on Windows, so a release is cut there")
+    engines = engine_settings()
+    for program in ("gh", "claude"):
+        if not shutil.which(program):
+            fail(f"publishing needs {program} on the PATH")
+    if subprocess.run(["gh", "auth", "status"], cwd=ROOT, capture_output=True).returncode != 0:
+        fail("gh is not logged in: gh auth login")
 
     if git("rev-parse", "--abbrev-ref", "HEAD") != "main":
         fail("releases are cut from main")
     if git("status", "--porcelain"):
         fail("the working tree has changes: commit them first")
     git("fetch", "origin", "main", "--tags")
-    if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
+    tested = git("rev-parse", "HEAD")
+    if tested != git("rev-parse", "origin/main"):
         fail("main is not the same as origin/main: pull or push first")
     if subprocess.run(["git", "check-ignore", "-q", ".lab/x"], cwd=ROOT).returncode != 0:
         fail(".lab/ is not in .gitignore")
@@ -84,6 +151,13 @@ def main() -> None:
     print(f"release: running the whole suite before {current} -> {version}", flush=True)
     if subprocess.run(["pixi", "run", "test"], cwd=ROOT).returncode != 0:
         fail("the suite failed: nothing was changed")
+    # (Before the tag, so that a failure in an engine does not leave a tag that cannot be published.)
+    for task in ("godot-test", "unity-test", "unreal-test", "c-library"):
+        print(f"release: running {task}", flush=True)
+        if subprocess.run(["pixi", "run", "-e", "native", task], cwd=ROOT, env=engines).returncode != 0:
+            fail(f"{task} failed: nothing was changed")
+    if git("rev-parse", "HEAD") != tested:
+        fail("main moved while the tests ran, so they were not of this commit: run it again")
     if git("status", "--porcelain"):
         fail("the suite left changes in the tree: commit them first\n" + git("status", "--porcelain"))
 
@@ -108,8 +182,10 @@ def main() -> None:
     if subprocess.run(["git", "push", "--atomic", "origin", "main", tag], cwd=ROOT).returncode != 0:
         fail(f"the push failed, so nothing reached GitHub. Push again with: git push --atomic origin main {tag}\n"
              f"or undo the release locally with: git tag -d {tag} && git reset --hard HEAD~1")
-    print(f"release: pushed {tag}. The release workflow builds it and makes the release a draft: https://github.com/itsloopyo/headshot-runtime/actions\n"
-          f"Once it has finished, from this checkout: pixi run -e native publish-engines {tag}")
+    wait_for_workflow(tag)
+    if subprocess.run(["pixi", "run", "-e", "native", "publish-engines", tag], cwd=ROOT, env=engines).returncode != 0:
+        fail(f"{tag} is still a draft: see what failed above, then check {tag} out and finish with: pixi run -e native publish-engines {tag}\n"
+             f"with HEADSHOT_REPLAY_HCR={engines['HEADSHOT_REPLAY_HCR']}" + (f" and UNITY_EDITORS={engines['UNITY_EDITORS']}" if engines.get("UNITY_EDITORS") else ""))
 
 
 main()

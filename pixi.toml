@@ -42,8 +42,7 @@ ios-lib = "docker compose run --build --rm rust sh -c 'cargo build --release --l
 # headshot-jni for an Android app's ABIs (arm64-v8a, armeabi-v7a), into android/build/jniLibs,
 # with android/kotlin's HeadshotTracker as its Kotlin end.
 android-lib = "docker compose run --build --rm android sh tools/android-lib.sh"
-# Cuts a release: pixi run release patch|minor|major (tools/release.py). The tag it pushes starts
-# .github/workflows/release.yml.
+# Cuts a release and publishes it: pixi run release patch|minor|major (tools/release.py).
 release = "python -I tools/release.py"
 # For the release workflow: the iOS static libraries and the Android library, which build in the
 # containers, so on Linux (macOS runners have no Docker).
@@ -108,7 +107,7 @@ unreal-test = { cmd = "python -I tools/unreal_plugin.py --test", depends-on = ["
 # The addon in Godot (engines/godot/project/tests/push_frames.gd): a recording's frames pushed in give the tracker
 # program's golden. Needs `godot` (4.3 or later) on the PATH, and HEADSHOT_REPLAY_HCR naming the golden's clip (a .hcr from tools/record_hcr.py).
 godot-test = { cmd = "godot --headless --path engines/godot/project --import && godot --headless --path engines/godot/project --script res://tests/push_frames.gd", depends-on = ["godot-addon"] }
-# After a release (pixi run release), with its tag checked out and its workflow's draft made: the engine packages,
+# The end of pixi run release, which runs it once its workflow has made the draft: the engine packages,
 # tested, the C library package and the Claude Code plugin that installs them all, added to the draft, which is then
 # published (tools/publish_engines.py). Needs what godot-test, unity-test and unreal-test need.
 publish-engines = { cmd = "python -I tools/publish_engines.py", depends-on = ["godot-test", "unity-test", "unreal-test", "c-library"] }

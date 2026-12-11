@@ -22,22 +22,28 @@ it is for: the tasks of the `native` environment (`pixi run -e native ...`), suc
 | `pixi run -e native unreal-plugin` | The Unreal plugin for this machine (needs Unreal Engine 5.8). |
 | `pixi run -e native unreal-test` | Its tests in the Unreal editor (needs `HEADSHOT_REPLAY_HCR`). |
 | `pixi run -e native c-library` | The C library package for this machine (Windows x64, Linux x64 or macOS arm64), in `target/c-library/headshot`. |
-| `pixi run release patch\|minor\|major` | Cuts a release (`tools/release.py`). |
-| `pixi run -e native publish-engines vX.Y.Z` | After a release: the engine packages and the Claude Code plugin, added to the release's draft, which it then publishes. |
+| `pixi run release patch\|minor\|major` | Cuts a release and publishes it (`tools/release.py`). |
+| `pixi run -e native publish-engines vX.Y.Z` | The end of a release, which `pixi run release` runs: the engine packages and the Claude Code plugin, added to the release's draft, which it then publishes. |
 | `pixi run -e native publish-engines-local` | The same, tested and built into `release/engines` only, to try the skill. Publishes nothing. |
 | `pixi run -e native try-skill <package> <project>` | The skill tried on a project of yours, with that package alone (`tools/try_skill.py`). Publishes nothing. |
 
-A release is two steps. `pixi run release` runs the suite, bumps the version, tags it and
-pushes. The tag's workflow builds the npm package, the Android library and the iOS engine library, and the macOS and
-Linux libraries of the Godot, Unity and C library packages (kept 30 days as artifacts), and makes the GitHub
-Release as a draft, which consumers' bumps and the README's plugin address do not see. Once that has
-finished, `pixi run -e native publish-engines vX.Y.Z`, with the tag checked out on a Windows
-machine with Godot, Unreal Engine 5.8 and an editor of each Unity LTS line
-(`engines/unity/README.md`), tests and builds the Godot, Unity and Unreal packages and the C
+A release is one command, `pixi run release patch|minor|major`, on a Windows machine with Godot, Unreal
+Engine 5.8 and an editor of each Unity LTS line
+(`engines/unity/README.md`). It runs the suite and the engine tests, bumps the version,
+tags it and pushes. The tag's workflow builds the npm package, the Android library and the iOS engine
+library, and the macOS and Linux libraries of the Godot, Unity and C library packages (kept 30 days as
+artifacts), and makes the GitHub Release as a draft, which consumers' bumps and the README's plugin address
+do not see. The command waits for that, then runs `publish-engines`, which tests and builds the Godot, Unity and Unreal packages and the C
 library package, puts the workflow's macOS and Linux libraries in, and makes `claude_plugin.zip`. It adds them to the draft, checks that each file
 GitHub serves is the one it has, publishes the release as the latest and checks that the
 README's plugin address serves its plugin. The plugin carries the address and SHA-256 of each package, so it only
-ever installs that release's files. `pixi run -e native publish-engines-local` tests and builds
+ever installs that release's files. If it stops after the tag is pushed, fix the cause and run
+`pixi run -e native publish-engines vX.Y.Z` with the tag checked out.
+
+The engine tests need the golden's clip and the Unity editors: `git config headshot.replayHcr <clip>` and
+`git config headshot.unityEditors <folder>`, once in a clone, or `HEADSHOT_REPLAY_HCR` and `UNITY_EDITORS`.
+
+`pixi run -e native publish-engines-local` tests and builds
 it all into `release/engines` at `Cargo.toml`'s version without publishing, to try the skill with
 `claude --plugin-dir release/engines/claude-plugin`. The Unreal package
 in a release has Windows x64 libraries only for now.
