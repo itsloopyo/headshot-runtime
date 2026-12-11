@@ -47,7 +47,7 @@ class HeadshotTracker private constructor(private var handle: Long) : AutoClosea
         /** Read, with no head tracked on it. */
         data object NoPose : Read
         /** Read: the head, not yet anchored at the eyes, centred or smoothed by [smooth]. Under
-         *  [Engine.STEADY] and [Engine.HOLD] the tracker has already put it through Steady. */
+         *  [Engine.STEADY] and [Engine.HEADLOCK] the tracker has already put it through Steady. */
         data class Tracked(val pose: Pose) : Read
     }
 
@@ -80,46 +80,66 @@ class HeadshotTracker private constructor(private var handle: Long) : AutoClosea
      *  new centre. Steady, which runs on the pose before it is centred, carries on. */
     fun restartSmoothing() = live { HeadshotNative.restartSmoothing(it) }
 
-    /** A smoothing engine. Only Hold runs on another (Steady); the rest run on the pose as read. */
-    enum class Engine(internal val wire: String) {
+    /** A smoothing engine. Only Headlock runs on another (Steady); the rest run on the pose as read. */
+    enum class Engine(internal val wire: String, /** The name to show the user. */ val label: String) {
         /** The pose as read. */
-        OFF("off"),
+        OFF("off", "Off"),
         /** Accela on the pose as read, which it was tuned on. */
-        ACCELA("accela"),
+        ACCELA("accela", "Accela"),
         /** One-Euro on the pose as read, which it was tuned on. */
-        ONE_EURO("one-euro"),
+        ONE_EURO("one-euro", "One Euro"),
         /**
          * A Kalman filter on each axis that judges from the picture whether the head is moving:
          * averages a still head's noise away, follows a moving one. It has no knob.
          */
-        STEADY("steady"),
-        /** Steady, then Hold, which holds a still head still, then [Smoothing.afterHoldEngine]. */
-        HOLD("hold"),
+        STEADY("steady", "Steady"),
+        /** Steady, then Headlock, which holds a still head still, then [Smoothing.afterHeadlockEngine]. */
+        HEADLOCK("headlock", "Headlock");
+
+        companion object {
+            @Deprecated("Renamed", ReplaceWith("HEADLOCK"))
+            val HOLD = HEADLOCK
+        }
     }
 
-    /** The filter run on what Hold gives. */
-    enum class AfterHold(internal val wire: String) { ONE_EURO("one-euro"), ACCELA("accela") }
+    /** The filter run on what Headlock gives. */
+    enum class AfterHeadlock(internal val wire: String) { ONE_EURO("one-euro"), ACCELA("accela") }
 
     /**
-     * The smoothing. [knob], 0 lightest to 1 heaviest, sets Hold, Accela and One-Euro; [moves]
-     * how firmly Hold holds an axis the head is not moving while it moves another, 0 to 1;
-     * [afterHold] the knob of [afterHoldEngine], run after Hold, 0 for none. The defaults are the
+     * The smoothing. [knob], 0 lightest to 1 heaviest, sets Headlock, Accela and One-Euro; [moves]
+     * how firmly Headlock holds an axis the head is not moving while it moves another, 0 to 1;
+     * [afterHeadlock] the knob of [afterHeadlockEngine], run after Headlock, 0 for none. The defaults are the
      * tracker's own.
      */
     data class Smoothing(
-        val engine: Engine = Engine.HOLD,
+        val engine: Engine = Engine.HEADLOCK,
         val knob: Double = 0.5,
         val moves: Double = 0.25,
-        val afterHold: Double = 0.35,
-        val afterHoldEngine: AfterHold = AfterHold.ACCELA,
-    )
+        val afterHeadlock: Double = 0.35,
+        val afterHeadlockEngine: AfterHeadlock = AfterHeadlock.ACCELA,
+    ) {
+        @Deprecated("Renamed", ReplaceWith("afterHeadlock"))
+        val afterHold: Double get() = afterHeadlock
+
+        @Deprecated("Renamed", ReplaceWith("afterHeadlockEngine"))
+        val afterHoldEngine: AfterHeadlock get() = afterHeadlockEngine
+
+        @Deprecated("afterHold is now afterHeadlock")
+        fun copy(
+            engine: Engine = this.engine,
+            knob: Double = this.knob,
+            moves: Double = this.moves,
+            afterHoldEngine: AfterHeadlock = this.afterHeadlockEngine,
+            afterHold: Double,
+        ) = Smoothing(engine, knob, moves, afterHold, afterHoldEngine)
+    }
 
     fun setSmoothing(s: Smoothing) =
-        live { HeadshotNative.setSmoothing(it, s.engine.wire, s.afterHoldEngine.wire, s.knob, s.moves, s.afterHold) }
+        live { HeadshotNative.setSmoothing(it, s.engine.wire, s.afterHeadlockEngine.wire, s.knob, s.moves, s.afterHeadlock) }
 
     /**
      * Accela's and One-Euro's parameters one by one, in place of those [setSmoothing]'s knob
-     * set (Hold and the filter after it keep the knob's), and how far One-Euro's output is led.
+     * set (Headlock and the filter after it keep the knob's), and how far One-Euro's output is led.
      * A later [setSmoothing] puts the knob's parameters back. Every value is to be finite and 0 or
      * more, and One-Euro's min cutoff and beta are not both 0 on either axis set (a filter that
      * never moves).

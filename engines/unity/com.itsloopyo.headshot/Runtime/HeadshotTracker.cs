@@ -325,7 +325,7 @@ namespace Itsloopyo.Headshot
             if (SessionLive()) Ask(() => session.SetCentre(kept), false);
         }
 
-        /// <summary>The smoothing: "off", "accela", "one-euro", "steady" or "hold", amount from 0 to 1.</summary>
+        /// <summary>The smoothing: "off", "accela", "one-euro", "steady" or "headlock", amount from 0 to 1.</summary>
         public void SetSmoothing(string filter, float amount)
         {
             if (SessionLive()) Ask(() => session.SetSmoothing(filter, amount), false);

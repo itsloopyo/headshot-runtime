@@ -3,9 +3,9 @@
 
 import type { Freshness } from './fresh.js';
 import type { FromTracker, PortInit, ToTracker } from './assets/protocol.js';
-import type { Backend, CameraTiltReport, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
+import type { Backend, CameraTiltReport, CpuSimd, HeadPose, HoldSmoothing, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
 import { type Opened, openCamera, stopStream } from './camera.js';
-import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS, describe, handheld } from './checks.js';
+import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS, describe, handheld, namedSmoothing } from './checks.js';
 import { PoseFeed } from './feed.js';
 import { CameraFrames } from './frames.js';
 import { GravityReader } from './gravity.js';
@@ -13,10 +13,10 @@ import { type NativeHost, NativeTakenOver, type PreparedNative, prepareNative } 
 
 export { STALE_MS } from './fresh.js';
 export type { Freshness } from './fresh.js';
-export type { Backend, Box, Camera, CameraTilt, CameraTiltFailed, CameraTiltMeasuring, CameraTiltReport, DeviceTilt, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
+export type { Backend, Box, Camera, CameraTilt, CameraTiltFailed, CameraTiltMeasuring, CameraTiltReport, DeviceTilt, CpuSimd, HeadPose, HoldSmoothing, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
 export type { NativeHost } from './native.js';
 export { arkitHost } from './arkit.js';
-export { CentreRefusedError, DEFAULT_POSE_READS } from './checks.js';
+export { CentreRefusedError, DEFAULT_POSE_READS, SMOOTHING_LABELS } from './checks.js';
 export { listCameras } from './camera.js';
 export { lockOn } from './lock-on.js';
 export type { LockOnOptions, LockOnText } from './lock-on.js';
@@ -54,7 +54,7 @@ export interface PrepareOptions {
   /** The camera's diagonal field of view in degrees. Unset, opentrack's default of 56. */
   fovDeg?: number;
   /** Unset, DEFAULT_SMOOTHING. */
-  smoothing?: Smoothing;
+  smoothing?: Smoothing | HoldSmoothing;
   /**
    * How many times a tracked frame reads the head with the pose net: "four" (unset), "spread" (six), "all" (19) or
    * "one". `setPoseReads` changes it on a running tracker. A tracker that reads with no pose net of this package's
@@ -63,9 +63,9 @@ export interface PrepareOptions {
   poseReads?: PoseReads;
 }
 
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.25, with "accela"
- *  after it at an afterHold of 0.35. */
-export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'accela' });
+/** The smoothing a tracker runs unless it is given one: "headlock" at an amount of 0.5, headlockMoves 0.25, with "accela"
+ *  after it at an afterHeadlock of 0.35. */
+export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'headlock', amount: 0.5, headlockMoves: 0.25, afterHeadlock: 0.35, afterHeadlockFilter: 'accela' });
 
 /** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
 export const DEFAULT_FOV_DEG = 56;
@@ -171,7 +171,7 @@ export interface HeadTracker {
   recenter(): Promise<boolean>;
   /** The camera's diagonal field of view in degrees, from the next frame on. The pose is on a new scale, so the centre goes. */
   setFov(fovDeg: number): void;
-  setSmoothing(smoothing: Smoothing): void;
+  setSmoothing(smoothing: Smoothing | HoldSmoothing): void;
   /**
    * How many times a tracked frame reads the head with the pose net, from the next frame read. The centre stays. The
    * tracker forgets how far apart the old reads were, and can give no pose for a few frames while it measures the new
@@ -198,7 +198,7 @@ const MOST_CPU_WORKERS = 19;
 
 function checkPrepare(options: PrepareOptions): void {
   if (options.fovDeg !== undefined) checkFov(options.fovDeg);
-  if (options.smoothing) checkSmoothing(options.smoothing);
+  if (options.smoothing) checkSmoothing(namedSmoothing(options.smoothing));
   if (options.poseReads !== undefined) checkPoseReads(options.poseReads);
   if (options.backend !== undefined && !['wasm', 'webgpu', 'native', 'auto'].includes(options.backend)) {
     throw new RangeError(`headshot: no backend called ${JSON.stringify(options.backend)}: it is "wasm", "webgpu", "native" or "auto"`);
@@ -275,7 +275,7 @@ async function prepare(options: PrepareOptions): Promise<Prepared> {
       else fail(new Error(m.type === 'error' ? `headshot: ${m.message}` : `headshot: the tracker worker sent ${m.type} before it was ready`));
     };
     for (const w of workers) w.onerror = (e) => fail(workerFailed(workers, w, e));
-    const init: ToTracker = { type: 'init', lane, pose: ports, backend, tiltOnCpu: options.backend === 'wasm', fovDeg: options.fovDeg, smoothing: options.smoothing, poseReads: options.poseReads };
+    const init: ToTracker = { type: 'init', lane, pose: ports, backend, tiltOnCpu: options.backend === 'wasm', fovDeg: options.fovDeg, smoothing: options.smoothing && namedSmoothing(options.smoothing), poseReads: options.poseReads };
     trackerWorker.postMessage(init, [lane, ...ports]);
   });
   if (ready.gpuRefused) console.warn(`headshot: the GPU could not run the pose net, so the head is tracked on the CPU: ${ready.gpuRefused}`);
@@ -527,7 +527,8 @@ class Prepared implements PreparedHeadTracker {
         send({ type: 'fov', fovDeg });
         feed.restart();
       },
-      setSmoothing: (smoothing) => {
+      setSmoothing: (asked) => {
+        const smoothing = namedSmoothing(asked);
         checkSmoothing(smoothing);
         send({ type: 'smoothing', smoothing });
       },

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::calibration::{Centre, Tick};
 use crate::camera_tilt::CameraTilt;
-use crate::hold::Signals;
+use crate::headlock::Signals;
 use crate::kept::{read_kept, write_kept};
 use crate::output::Output;
 use crate::pose::Pose;
@@ -43,12 +43,12 @@ pub fn check_fov(fov_deg: f64) -> Result<(), String> {
     }
 }
 
-/// Fails for a smoothing amount, holdMoves or afterHold a host asks for that is not from 0 to 1 (NaN among them).
-pub fn check_smoothing(amount: f64, hold_moves: f64, after_hold: f64) -> Result<(), String> {
-    if [amount, hold_moves, after_hold].iter().all(|v| (0.0..=1.0).contains(v)) {
+/// Fails for a smoothing amount, headlockMoves or afterHeadlock a host asks for that is not from 0 to 1 (NaN among them).
+pub fn check_smoothing(amount: f64, headlock_moves: f64, after_headlock: f64) -> Result<(), String> {
+    if [amount, headlock_moves, after_headlock].iter().all(|v| (0.0..=1.0).contains(v)) {
         Ok(())
     } else {
-        Err(String::from("a smoothing amount, holdMoves or afterHold that is not from 0 to 1"))
+        Err(String::from("a smoothing amount, headlockMoves or afterHeadlock that is not from 0 to 1"))
     }
 }
 
@@ -197,10 +197,10 @@ impl Publisher {
     }
 
     /// The smoothing a line asks for by its names, each amount from 0 to 1.
-    pub fn set_line_smoothing(&mut self, filter: &str, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<&str>) -> Result<(), String> {
-        let (engine, after) = (Engine::from_name(filter)?, Engine::after_hold_from_name(after_hold_filter)?);
-        check_smoothing(amount, hold_moves, after_hold)?;
-        self.output.set_smoothing(engine, after, amount, hold_moves, after_hold).expect("after_hold_from_name gives only filters that run after Hold");
+    pub fn set_line_smoothing(&mut self, filter: &str, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: Option<&str>) -> Result<(), String> {
+        let (engine, after) = (Engine::from_name(filter)?, Engine::after_headlock_from_name(after_headlock_filter)?);
+        check_smoothing(amount, headlock_moves, after_headlock)?;
+        self.output.set_smoothing(engine, after, amount, headlock_moves, after_headlock).expect("after_headlock_from_name gives only filters that run after Headlock");
         Ok(())
     }
 

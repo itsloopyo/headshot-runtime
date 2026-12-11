@@ -23,7 +23,7 @@ pub const RELEASE_MS: f64 = 200.0;
 /// Two poses further apart than this say nothing of the head's speed (a dropped run of frames).
 pub const SPEED_GAP_MS: f64 = 250.0;
 /// How quickly the view eases toward the pose carried on (per second). Chosen with PREDICT_MS and
-/// output::WEBCAM_SMOOTHING (One Euro after Hold at the time):
+/// output::WEBCAM_SMOOTHING (One Euro after Headlock at the time):
 /// on four recordings at 15 Hz that the choice was not made on, they drew
 /// a turn 5 to 26 ms sooner, and 13 to 28% less of its shake, than 15, 66 ms and the smoothing before.
 pub const EASE_PER_S: f64 = 12.0;

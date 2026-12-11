@@ -13,7 +13,7 @@
 //!   still. The face's registered motion ([`crate::flow`]) shows slower moves, from about 3
 //!   degrees a second, through the noise of a still face (about 1 degree a second).
 //! - While still, the output stays put: it closes the part of its distance from the pose past
-//!   a band at [`FOLLOW`] a frame and the rest over seconds ([`HoldParams::settle_s`]), so the
+//!   a band at [`FOLLOW`] a frame and the rest over seconds ([`HeadlockParams::settle_s`]), so the
 //!   net's wander does not move the view while a lean that ends off the old place is still
 //!   reached.
 //! - While still and the face registers, the output's still steps over the last [`WALK_S`] go no
@@ -33,7 +33,7 @@
 //!   and closing [`SLOW_SHARE`] of the distance a frame and more as it speeds up when only the
 //!   registration does, so a slow drift does not carry the net's noise with it.
 //! - While moving, an axis the head is not moving is held, by as much as move smoothing asks
-//!   ([`HoldParams::held_share`]). The net reads every axis worse on a moving face: on
+//!   ([`HeadlockParams::held_share`]). The net reads every axis worse on a moving face: on
 //!   owner1.hcr a turn left the tracker's roll wobbling 0.18 degrees and a nod its yaw 0.31
 //!   (still, 0.012 and 0.016). Each axis's speed is read from the pose's own change, averaged
 //!   over [`VELOCITY_SHARE`], and from the face's registered motion along it; pitch's, while the
@@ -41,10 +41,10 @@
 //!   than the start of its [`AXIS_SPEEDS`] is held, unless it is as fast for its scale as the
 //!   fastest axis or nearly ([`LEAD_SHARES`]), so a slow move of one axis alone is not held
 //!   back. A held axis is carried at its averaged speed (pitch, while the face registers, at the
-//!   speed it moves up or down), never past the pose, and closes [`HoldParams::held_share`] of
+//!   speed it moves up or down), never past the pose, and closes [`HeadlockParams::held_share`] of
 //!   what is left a frame, pitch less the faster the face moves sideways; past the end of its speeds it is the
 //!   pose. Depth's registered speed is the change of the face's scale times the head's distance
-//!   from the camera ([`Signals::distance_cm`]), not the centred depth Hold is given, which is
+//!   from the camera ([`Signals::distance_cm`]), not the centred depth Headlock is given, which is
 //!   near nothing at the centre. Depth moves with a turn or a nod (on owner1.hcr the net's
 //!   readings of it swung 16 cm over a nod), so its speed counts only past that of the faster of
 //!   yaw and pitch, a degree a second taken as a centimetre a second; roll's only past
@@ -142,7 +142,7 @@ pub struct Signals {
     /// to read) or there was no frame before.
     pub flow: Option<Flow>,
     /// The head's distance from the camera on that frame, centimetres, which a registered
-    /// change of the face's scale is a change of. The pose [`Hold::filter`] is given is centred,
+    /// change of the face's scale is a change of. The pose [`Headlock::filter`] is given is centred,
     /// so its own depth is the distance from the centre, near nothing at the centre itself.
     pub distance_cm: Option<f64>,
 }
@@ -166,7 +166,7 @@ impl Signals {
 /// How firmly a still head is held, and how firmly an axis the head is not moving is held while
 /// it moves another.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct HoldParams {
+pub struct HeadlockParams {
     /// The distance from the pose a still output ignores, degrees for rotation; half of it in
     /// centimetres for x and y, and all of it for z, whose noise is larger.
     pub band: f64,
@@ -177,19 +177,19 @@ pub struct HoldParams {
     pub held_share: f64,
 }
 
-impl HoldParams {
+impl HeadlockParams {
     /// `knob`, 0 lightest to 1 firmest, sets how a still head is held: the band from 0.15 to
     /// 0.6 degrees and the settling from 1 to 8 seconds. `moves`, 0 to 1, sets how firmly an
     /// axis the head is not moving is held while it moves another: from not at all to closing
     /// [`HELD_SHARE_MIN`] of its distance a frame, on a log scale.
-    pub fn new(knob: f64, moves: f64) -> HoldParams {
+    pub fn new(knob: f64, moves: f64) -> HeadlockParams {
         let t = knob.clamp(0.0, 1.0);
-        HoldParams { band: 0.15 + 0.45 * t, settle_s: (1.0f64.ln() + (8.0f64.ln() - 1.0f64.ln()) * t).exp(), held_share: HELD_SHARE_MIN.powf(moves.clamp(0.0, 1.0)) }
+        HeadlockParams { band: 0.15 + 0.45 * t, settle_s: (1.0f64.ln() + (8.0f64.ln() - 1.0f64.ln()) * t).exp(), held_share: HELD_SHARE_MIN.powf(moves.clamp(0.0, 1.0)) }
     }
 }
 
 #[derive(Default)]
-pub struct Hold {
+pub struct Headlock {
     out: Option<[f64; 6]>,
     last_ns: i64,
     speeds: [f64; FLOW_FRAMES],
@@ -217,9 +217,9 @@ fn per_frame(share_at_30: f64, dt: f64) -> f64 {
     1.0 - (1.0 - share_at_30).powf(dt * 30.0)
 }
 
-impl Hold {
+impl Headlock {
     pub fn reset(&mut self) {
-        *self = Hold::default();
+        *self = Headlock::default();
     }
 
     /// Whether the last pose filtered started the output again from the pose: the first, one
@@ -236,7 +236,7 @@ impl Hold {
         self.still_follow
     }
 
-    pub fn filter(&mut self, pose: &Pose, signals: &Signals, p: &HoldParams) -> Pose {
+    pub fn filter(&mut self, pose: &Pose, signals: &Signals, p: &HeadlockParams) -> Pose {
         let input = [pose.yaw, pose.pitch, pose.roll, pose.x, pose.y, pose.z];
         let dt = (pose.capture_ns - self.last_ns) as f64 * 1e-9;
         let fresh = self.out.is_none() || !(dt > 0.0 && dt <= GAP_S) || quat::yxz_pole_fade(pose.quat) < 1.0;
@@ -298,7 +298,7 @@ impl Hold {
             let registered = f.dy.abs() * PITCH_PER_SHIFT / dt;
             speed[1] += turning * (registered - speed[1]);
         }
-        // Move smoothing, 0 to 1, as HoldParams::new took it.
+        // Move smoothing, 0 to 1, as HeadlockParams::new took it.
         let moves = p.held_share.ln() / HELD_SHARE_MIN.ln();
         let held_through_a_turn = per_frame(p.held_share * (1.0 - moves * turning), dt);
         speed[5] -= self.velocity[0].abs().max(self.velocity[1].abs());

@@ -25,7 +25,7 @@
 // share near ahead and its angles standing in only where the fit fails, and from there does what
 // the Headshot tracker does with its pose: the picture's change and the face's registered motion
 // for its signals, the jump gate, steadying, centring (its still rule and recenter window) and
-// smoothing (Hold, then the chosen filter), on the same commands, keeping centres as the native
+// smoothing (Headlock, then the chosen filter), on the same commands, keeping centres as the native
 // tracker keeps them.
 //
 // HEADSHOT_VISION_SIGNS="yaw,pitch,roll,x" (each 1 or -1) turns any of those over without a

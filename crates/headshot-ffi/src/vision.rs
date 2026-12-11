@@ -10,7 +10,7 @@
 //! the picture's change in the face's box ([`motion::image_change`]) and the face's
 //! registered motion ([`flow::Registrar`]) are measured; the pose passes the jump gate and is
 //! steadied ([`Steady`]); and [`Output`] centres it (its still rule and recenter window) and
-//! smooths it (Hold with those signals, then One Euro or Accela), on the same commands. The raw
+//! smooths it (Headlock with those signals, then One Euro or Accela), on the same commands. The raw
 //! pose is the face's landmarks fitted to an average face ([`raw_pose`], [`pnp`]), its yaw half
 //! Vision's near ahead ([`MIDDLE_DEG`]); a pose older
 //! than [`STALE_NS`] by the time it is read is let go, as the native tracker lets its own go.
@@ -26,7 +26,7 @@ use std::ffi::{c_char, CStr, CString};
 use headshot::calibration::Tick;
 use headshot::camera_tilt::{self, Fields, Schedule};
 use headshot::flow::{Flow, Registrar};
-use headshot::hold::Signals;
+use headshot::headlock::Signals;
 use headshot::jump_gate::{Held, JumpGate};
 use headshot::motion;
 use headshot::pose::Pose;
@@ -81,12 +81,12 @@ enum Command {
     Smoothing {
         filter: String,
         amount: f64,
-        #[serde(rename = "holdMoves")]
-        hold_moves: f64,
-        #[serde(rename = "afterHold")]
-        after_hold: f64,
-        #[serde(rename = "afterHoldFilter", default)]
-        after_hold_filter: Option<String>,
+        #[serde(rename = "headlockMoves", alias = "holdMoves")]
+        headlock_moves: f64,
+        #[serde(rename = "afterHeadlock", alias = "afterHold")]
+        after_headlock: f64,
+        #[serde(rename = "afterHeadlockFilter", alias = "afterHoldFilter", default)]
+        after_headlock_filter: Option<String>,
     },
 }
 
@@ -416,8 +416,8 @@ impl Pipeline {
                 }
                 Err(why) => Some(json!({ "type": "error", "message": why }).to_string()),
             },
-            Command::Smoothing { filter, amount, hold_moves, after_hold, after_hold_filter } => {
-                let set = self.publisher.set_line_smoothing(&filter, amount, hold_moves, after_hold, after_hold_filter.as_deref());
+            Command::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter } => {
+                let set = self.publisher.set_line_smoothing(&filter, amount, headlock_moves, after_headlock, after_headlock_filter.as_deref());
                 set.err().map(|why| json!({ "type": "error", "message": why }).to_string())
             }
         }
@@ -454,7 +454,7 @@ impl Pipeline {
         for row in 0..h {
             self.luma.extend_from_slice(&luma[row * stride..row * stride + w]);
         }
-        let registering = self.publisher.output.engine() == Engine::Hold;
+        let registering = self.publisher.output.engine() == Engine::Headlock;
         if registering != self.registrar.is_some() {
             self.registrar = registering.then(Registrar::default);
             self.flow = None;
@@ -852,10 +852,10 @@ mod tests {
     #[test]
     fn a_still_head_is_centred_and_held_and_a_turn_is_followed() {
         let mut p = Pipeline::new();
-        // (Hold, then One Euro at 0.5: a firmer filter after Hold, as Accela at 1 was, held
+        // (Headlock, then One Euro at 0.5: a firmer filter after Headlock, as Accela at 1 was, held
         // this turn short half a second after it ended, at 17.8 of the 20 degrees, which is its tuning and not this
         // pipeline's.)
-        assert!(p.command(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0,"afterHold":0.5,"afterHoldFilter":"one-euro"}"#, 0).is_none());
+        assert!(p.command(r#"{"type":"smoothing","filter":"headlock","amount":0.75,"headlockMoves":0,"afterHeadlock":0.5,"afterHeadlockFilter":"one-euro"}"#, 0).is_none());
         let frame_ns = 33_333_333i64;
         let still = picture(0.0);
         let (mut raw, mut out) = (Vec::new(), Vec::new());
@@ -954,14 +954,14 @@ mod tests {
     fn commands_answer_as_the_native_trackers_do() {
         let mut p = Pipeline::new();
         assert_eq!(p.command(r#"{"type":"recenter"}"#, 5), None);
-        assert_eq!(p.command(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0,"afterHold":0.5,"afterHoldFilter":"one-euro"}"#, 5), None);
+        assert_eq!(p.command(r#"{"type":"smoothing","filter":"headlock","amount":0.75,"headlockMoves":0,"afterHeadlock":0.5,"afterHeadlockFilter":"one-euro"}"#, 5), None);
         assert_eq!(p.publisher.output.after_engine(), Engine::OneEuro);
-        assert!(p.command(r#"{"type":"smoothing","filter":"x","amount":0.75,"holdMoves":0,"afterHold":0.5}"#, 5).unwrap().contains("error"));
+        assert!(p.command(r#"{"type":"smoothing","filter":"x","amount":0.75,"headlockMoves":0,"afterHeadlock":0.5}"#, 5).unwrap().contains("error"));
         assert!(p.command(r#"{"type":"centre","centre":"nope"}"#, 5).unwrap().contains("centre-refused"));
         assert!(p.command(r#"{"type":"fov","fovDeg":500}"#, 5).unwrap().contains("error"));
-        assert_eq!(p.command(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0,"afterHold":0.9,"afterHoldFilter":"accela"}"#, 5), None);
+        assert_eq!(p.command(r#"{"type":"smoothing","filter":"headlock","amount":0.75,"headlockMoves":0,"afterHeadlock":0.9,"afterHeadlockFilter":"accela"}"#, 5), None);
         assert_eq!(p.publisher.output.after_engine(), Engine::Accela);
-        assert!(p.command(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0,"afterHold":0.9,"afterHoldFilter":"x"}"#, 5).unwrap().contains("error"));
+        assert!(p.command(r#"{"type":"smoothing","filter":"headlock","amount":0.75,"headlockMoves":0,"afterHeadlock":0.9,"afterHeadlockFilter":"x"}"#, 5).unwrap().contains("error"));
         assert_eq!(p.publisher.output.after_engine(), Engine::Accela, "a refused smoothing changes nothing");
     }
 

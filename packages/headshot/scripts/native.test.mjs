@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { CentreRefusedError } from '../dist/checks.js';
 import { NativeTakenOver, prepareNative } from '../dist/native.js';
 import { arkitHost } from '../dist/arkit.js';
-import { prepareHeadTracker } from '../dist/index.js';
+import { DEFAULT_SMOOTHING, prepareHeadTracker } from '../dist/index.js';
 
 /** A host whose program says what the test has it say. */
 function fakeHost({ has = true } = {}) {
@@ -54,10 +54,10 @@ async function started(host, options = {}) {
 
 test('prepares once the program is ready, and sends the options it was given', async () => {
   const host = fakeHost();
-  const p = await prepared(host, { fovDeg: 70, smoothing: { filter: 'hold', amount: 0.75, holdMoves: 0, afterHold: 0.5 } });
+  const p = await prepared(host, { fovDeg: 70, smoothing: { filter: 'headlock', amount: 0.75, headlockMoves: 0, afterHeadlock: 0.5 } });
   assert.equal(p.backend, 'native');
   assert.equal(p.startable, true);
-  assert.deepEqual(host.sent, [{ type: 'fov', fovDeg: 70 }, { type: 'smoothing', filter: 'hold', amount: 0.75, holdMoves: 0, afterHold: 0.5 }]);
+  assert.deepEqual(host.sent, [{ type: 'fov', fovDeg: 70 }, { type: 'smoothing', filter: 'headlock', amount: 0.75, headlockMoves: 0, afterHeadlock: 0.5 }]);
 });
 
 test('rejects where the host has no native tracker', async () => {
@@ -352,13 +352,18 @@ test('setFov and setSmoothing are checked before they are sent', async () => {
   const host = fakeHost();
   const tracker = await started(host);
   assert.throws(() => tracker.setFov(200), RangeError);
-  assert.throws(() => tracker.setSmoothing({ filter: 'wobble', amount: 0.5, holdMoves: 0, afterHold: 0 }), RangeError);
+  assert.throws(() => tracker.setSmoothing({ filter: 'wobble', amount: 0.5, headlockMoves: 0, afterHeadlock: 0 }), RangeError);
   tracker.setFov(61);
-  assert.throws(() => tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0, afterHold: 0.5, afterHoldFilter: 'wobble' }), RangeError);
-  tracker.setSmoothing({ filter: 'one-euro', amount: 0.5, holdMoves: 0, afterHold: 0 });
-  assert.deepEqual(host.sent.slice(-2), [{ type: 'fov', fovDeg: 61 }, { type: 'smoothing', filter: 'one-euro', amount: 0.5, holdMoves: 0, afterHold: 0 }]);
-  tracker.setSmoothing({ filter: 'hold', amount: 0.75, holdMoves: 0, afterHold: 0.75, afterHoldFilter: 'accela' });
-  assert.deepEqual(host.sent.at(-1), { type: 'smoothing', filter: 'hold', amount: 0.75, holdMoves: 0, afterHold: 0.75, afterHoldFilter: 'accela' });
+  assert.throws(() => tracker.setSmoothing({ filter: 'headlock', amount: 0.5, headlockMoves: 0, afterHeadlock: 0.5, afterHeadlockFilter: 'wobble' }), RangeError);
+  tracker.setSmoothing({ filter: 'one-euro', amount: 0.5, headlockMoves: 0, afterHeadlock: 0 });
+  assert.deepEqual(host.sent.slice(-2), [{ type: 'fov', fovDeg: 61 }, { type: 'smoothing', filter: 'one-euro', amount: 0.5, headlockMoves: 0, afterHeadlock: 0 }]);
+  tracker.setSmoothing({ filter: 'headlock', amount: 0.75, headlockMoves: 0, afterHeadlock: 0.75, afterHeadlockFilter: 'accela' });
+  assert.deepEqual(host.sent.at(-1), { type: 'smoothing', filter: 'headlock', amount: 0.75, headlockMoves: 0, afterHeadlock: 0.75, afterHeadlockFilter: 'accela' });
+  // (The names from when Headlock was called Hold, alone and over the defaults.)
+  for (const over of [{}, DEFAULT_SMOOTHING]) {
+    tracker.setSmoothing({ ...over, filter: 'hold', amount: 0.75, holdMoves: 0.1, afterHold: 0.6, afterHoldFilter: 'one-euro' });
+    assert.deepEqual(host.sent.at(-1), { type: 'smoothing', filter: 'headlock', amount: 0.75, headlockMoves: 0.1, afterHeadlock: 0.6, afterHeadlockFilter: 'one-euro' });
+  }
 });
 
 test('a line that is not JSON ends the tracker rather than being ignored', async () => {

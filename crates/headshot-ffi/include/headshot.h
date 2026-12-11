@@ -28,12 +28,14 @@
 extern "C" {
 #endif
 
-// The filter: each follows one knob, 0 for no smoothing at all to 1 for the heaviest. Hold
+// The filter: each follows one knob, 0 for no smoothing at all to 1 for the heaviest. Headlock
 // holds a still head and an axis the head is not moving, and runs One Euro or Accela after it
 // (HeadshotSmoothing).
 #define HEADSHOT_ENGINE_ACCELA 1
 #define HEADSHOT_ENGINE_ONE_EURO 2
-#define HEADSHOT_ENGINE_HOLD 3
+#define HEADSHOT_ENGINE_HEADLOCK 3
+// The old name of HEADSHOT_ENGINE_HEADLOCK, deprecated.
+#define HEADSHOT_ENGINE_HOLD HEADSHOT_ENGINE_HEADLOCK
 
 // Why a recenter was asked for.
 #define HEADSHOT_REASON_NONE 0
@@ -85,7 +87,7 @@ typedef struct HeadshotArkitFilters {
 } HeadshotArkitFilters;
 
 // Every smoothing setting at once: the filter (a HEADSHOT_ENGINE value) and its knob, and for
-// Hold how firmly it holds an axis the head is not moving while it moves another, the filter
+// Headlock how firmly it holds an axis the head is not moving while it moves another, the filter
 // run after it (HEADSHOT_ENGINE_ONE_EURO or HEADSHOT_ENGINE_ACCELA) and that filter's knob, 0
 // for none. Knobs run from 0 to 1.
 typedef struct HeadshotSmoothing {
@@ -93,25 +95,25 @@ typedef struct HeadshotSmoothing {
     double knob;
     double moves;
     int32_t after_engine;
-    double after_hold;
+    double after_headlock;
 } HeadshotSmoothing;
 
 typedef struct HeadshotArkit HeadshotArkit;
 
 // An output for a session about to start: its first tracked frame is taken as the centre,
 // and a recenter is asked for a second and a half in. Null for an engine that is not a
-// HEADSHOT_ENGINE value or a knob that is not finite. Hold's other settings are the runtime's
+// HEADSHOT_ENGINE value or a knob that is not finite. Headlock's other settings are the runtime's
 // (headshot_default_smoothing).
 HeadshotArkit *headshot_arkit_new(int32_t engine, double knob);
 void headshot_arkit_free(HeadshotArkit *handle);
 
 // False, with nothing changed, for an engine that is not a HEADSHOT_ENGINE value or a knob that
-// is not finite. Hold's other settings go back to the runtime's.
+// is not finite. Headlock's other settings go back to the runtime's.
 bool headshot_arkit_set_smoothing(HeadshotArkit *handle, int32_t engine, double knob);
 
 // Every smoothing setting at once. False, with nothing changed, for an engine that is not a
-// HEADSHOT_ENGINE value, a filter after Hold that is not One Euro or Accela, or a knob, moves or
-// after_hold that is not from 0 to 1.
+// HEADSHOT_ENGINE value, a filter after Headlock that is not One Euro or Accela, or a knob, moves or
+// after_headlock that is not from 0 to 1.
 bool headshot_arkit_set_all_smoothing(HeadshotArkit *handle, const HeadshotSmoothing *smoothing);
 
 // As headshot_arkit_set_smoothing, with Accela's and One Euro's numbers as given. The knob still
@@ -123,6 +125,10 @@ bool headshot_arkit_set_filters(HeadshotArkit *handle, int32_t engine, double kn
 // The runtime's smoothing, what a handle runs until told otherwise, written to `out`: for an app
 // that has set none. headshot_arkit_new(out->engine, out->knob) runs it.
 void headshot_default_smoothing(HeadshotSmoothing *out);
+
+// The name an app shows its user for a HEADSHOT_ENGINE value ("Headlock"), or null for any other
+// number. The string is the library's own and is not freed.
+const char *headshot_engine_label(int32_t engine);
 
 // Each filter's numbers as `knob` sets them, written to `out`, with the runtime's lead for One
 // Euro: for an app that shows them to be set by hand. `vision` for Apple Vision's poses on a

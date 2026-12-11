@@ -92,7 +92,7 @@ namespace Itsloopyo.Headshot
         [DllImport(Library)] public static extern int headshot_session_push_frame(IntPtr session, byte[] luma, UIntPtr stride, uint width, uint height, long captureNs);
         [DllImport(Library)] public static extern int headshot_session_recenter(IntPtr session);
         [DllImport(Library)] public static extern int headshot_session_set_fov(IntPtr session, double fovDeg);
-        [DllImport(Library)] public static extern int headshot_session_set_smoothing(IntPtr session, byte[] filter, double amount, double holdMoves, double afterHold, byte[] afterHoldFilter);
+        [DllImport(Library)] public static extern int headshot_session_set_smoothing(IntPtr session, byte[] filter, double amount, double headlockMoves, double afterHeadlock, byte[] afterHeadlockFilter);
         [DllImport(Library)] public static extern int headshot_session_set_centre(IntPtr session, byte[] kept);
         [DllImport(Library)] public static extern int headshot_session_kept(IntPtr session, byte[] buf, UIntPtr cap);
         [DllImport(Library)] public static extern int headshot_session_set_opentrack_port(IntPtr session, int port);

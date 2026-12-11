@@ -29,7 +29,11 @@ use headshot::smoothing::{Engine, SmoothingParams, ARKIT_ONE_EURO_LEAD_S};
 
 pub const HEADSHOT_ENGINE_ACCELA: i32 = 1;
 pub const HEADSHOT_ENGINE_ONE_EURO: i32 = 2;
-pub const HEADSHOT_ENGINE_HOLD: i32 = 3;
+pub const HEADSHOT_ENGINE_HEADLOCK: i32 = 3;
+
+/// The old name of [`HEADSHOT_ENGINE_HEADLOCK`].
+#[deprecated(note = "use HEADSHOT_ENGINE_HEADLOCK")]
+pub const HEADSHOT_ENGINE_HOLD: i32 = HEADSHOT_ENGINE_HEADLOCK;
 
 pub const HEADSHOT_REASON_NONE: i32 = 0;
 pub const HEADSHOT_REASON_MANUAL: i32 = 1;
@@ -92,7 +96,7 @@ pub struct HeadshotArkitFilters {
 }
 
 /// Every smoothing setting at once: the filter (a HEADSHOT_ENGINE value) and its knob, and for
-/// Hold how firmly it holds an axis the head is not moving while it moves another, the filter
+/// Headlock how firmly it holds an axis the head is not moving while it moves another, the filter
 /// run after it (HEADSHOT_ENGINE_ONE_EURO or HEADSHOT_ENGINE_ACCELA) and that filter's knob, 0
 /// for none. Knobs run from 0 to 1.
 #[repr(C)]
@@ -102,20 +106,32 @@ pub struct HeadshotSmoothing {
     pub knob: f64,
     pub moves: f64,
     pub after_engine: i32,
-    pub after_hold: f64,
+    pub after_headlock: f64,
 }
 
 pub struct HeadshotArkit(ArkitOutput);
 
 /// What `engine` gives is all an [`ArkitOutput`] takes.
-const ARKIT_ENGINES: &str = "hold, accela and one-euro are the engines ARKit's poses take, and the knob was checked";
+const ARKIT_ENGINES: &str = "headlock, accela and one-euro are the engines ARKit's poses take, and the knob was checked";
 
 fn engine(code: i32) -> Option<Engine> {
     match code {
         HEADSHOT_ENGINE_ACCELA => Some(Engine::Accela),
         HEADSHOT_ENGINE_ONE_EURO => Some(Engine::OneEuro),
-        HEADSHOT_ENGINE_HOLD => Some(Engine::Hold),
+        HEADSHOT_ENGINE_HEADLOCK => Some(Engine::Headlock),
         _ => None,
+    }
+}
+
+/// The name an app shows for a HEADSHOT_ENGINE value ([`Engine::label`]), or null for any other
+/// number. The string is the library's own, and lasts as long as it does.
+#[no_mangle]
+pub extern "C" fn headshot_engine_label(engine_code: i32) -> *const std::ffi::c_char {
+    match engine(engine_code) {
+        Some(Engine::Accela) => c"Accela".as_ptr(),
+        Some(Engine::OneEuro) => c"One Euro".as_ptr(),
+        Some(Engine::Headlock) => c"Headlock".as_ptr(),
+        _ => std::ptr::null(),
     }
 }
 
@@ -123,8 +139,8 @@ fn engine_code(engine: Engine) -> i32 {
     match engine {
         Engine::Accela => HEADSHOT_ENGINE_ACCELA,
         Engine::OneEuro => HEADSHOT_ENGINE_ONE_EURO,
-        Engine::Hold => HEADSHOT_ENGINE_HOLD,
-        other => unreachable!("the runtime's default smoothing is hold, accela or one-euro, not {other:?}"),
+        Engine::Headlock => HEADSHOT_ENGINE_HEADLOCK,
+        other => unreachable!("the runtime's default smoothing is headlock, accela or one-euro, not {other:?}"),
     }
 }
 
@@ -136,7 +152,7 @@ fn engine_code(engine: Engine) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn headshot_default_smoothing(out: *mut HeadshotSmoothing) {
     let s = WEBCAM_SMOOTHING;
-    *out = HeadshotSmoothing { engine: engine_code(s.engine), knob: s.knob, moves: s.moves, after_engine: engine_code(s.after_engine), after_hold: s.after_hold };
+    *out = HeadshotSmoothing { engine: engine_code(s.engine), knob: s.knob, moves: s.moves, after_engine: engine_code(s.after_engine), after_headlock: s.after_headlock };
 }
 
 /// Each filter's numbers as `knob` sets them, written to `out`, with the runtime's lead for One
@@ -230,7 +246,7 @@ pub unsafe extern "C" fn headshot_arkit_free(handle: *mut HeadshotArkit) {
 }
 
 /// False, with nothing changed, for an engine that is not a HEADSHOT_ENGINE value or a knob
-/// that is not finite. Hold's other settings go back to the runtime's.
+/// that is not finite. Headlock's other settings go back to the runtime's.
 ///
 /// # Safety
 /// `handle` is live.
@@ -242,8 +258,8 @@ pub unsafe extern "C" fn headshot_arkit_set_smoothing(handle: *mut HeadshotArkit
 }
 
 /// Every smoothing setting at once. False, with nothing changed, for an engine that is not a
-/// HEADSHOT_ENGINE value, a filter after Hold that is not One Euro or Accela, or a knob, moves or
-/// after_hold that is not from 0 to 1.
+/// HEADSHOT_ENGINE value, a filter after Headlock that is not One Euro or Accela, or a knob, moves or
+/// after_headlock that is not from 0 to 1.
 ///
 /// # Safety
 /// `handle` is live, and `smoothing` points at a HeadshotSmoothing.
@@ -251,10 +267,10 @@ pub unsafe extern "C" fn headshot_arkit_set_smoothing(handle: *mut HeadshotArkit
 pub unsafe extern "C" fn headshot_arkit_set_all_smoothing(handle: *mut HeadshotArkit, smoothing: *const HeadshotSmoothing) -> bool {
     let s = &*smoothing;
     let (Some(engine), Some(after_engine)) = (engine(s.engine), engine(s.after_engine)) else { return false };
-    if check_smoothing(s.knob, s.moves, s.after_hold).is_err() {
+    if check_smoothing(s.knob, s.moves, s.after_headlock).is_err() {
         return false;
     }
-    (*handle).0.set_all_smoothing(&Smoothing { engine, knob: s.knob, moves: s.moves, after_engine, after_hold: s.after_hold }).is_ok()
+    (*handle).0.set_all_smoothing(&Smoothing { engine, knob: s.knob, moves: s.moves, after_engine, after_headlock: s.after_headlock }).is_ok()
 }
 
 /// False, with nothing changed, for an engine that is not HEADSHOT_ENGINE_ACCELA or
@@ -295,7 +311,7 @@ pub unsafe extern "C" fn headshot_arkit_set_filters(handle: *mut HeadshotArkit, 
         one_euro_pos_min_cutoff: f.one_euro_pos_min_cutoff,
         one_euro_pos_beta: f.one_euro_pos_beta,
     };
-    // (Hold is refused: these are Accela's and One Euro's numbers.)
+    // (Headlock is refused: these are Accela's and One Euro's numbers.)
     (*handle).0.set_filters(engine, knob, params, f.one_euro_lead_ms / 1000.0).is_ok()
 }
 

@@ -62,13 +62,13 @@ enum Command {
     Smoothing {
         filter: String,
         amount: f64,
-        #[serde(rename = "holdMoves")]
-        hold_moves: f64,
-        #[serde(rename = "afterHold")]
-        after_hold: f64,
-        /// The filter run after Hold: "one-euro" or "accela", unnamed the default's.
-        #[serde(rename = "afterHoldFilter", default)]
-        after_hold_filter: Option<String>,
+        #[serde(rename = "headlockMoves", alias = "holdMoves")]
+        headlock_moves: f64,
+        #[serde(rename = "afterHeadlock", alias = "afterHold")]
+        after_headlock: f64,
+        /// The filter run after Headlock: "one-euro" or "accela", unnamed the default's.
+        #[serde(rename = "afterHeadlockFilter", alias = "afterHoldFilter", default)]
+        after_headlock_filter: Option<String>,
     },
     /// Which of the pose net's reads a tracked frame takes, from the next frame read: "one", "two", "four" (what it takes
     /// until it is sent this), "spread" or "all". A line that names any other is no command, and is answered with
@@ -100,7 +100,7 @@ impl Command {
             Command::Recenter => H::Recenter,
             Command::Centre { centre } => H::Centre(centre),
             Command::Fov { fov_deg } => H::Fov(fov_deg),
-            Command::Smoothing { filter, amount, hold_moves, after_hold, after_hold_filter } => H::Smoothing { filter, amount, hold_moves, after_hold, after_hold_filter },
+            Command::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter } => H::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter },
             Command::PoseReads { reads } => H::PoseReads(reads),
             Command::CameraTilt { measure } => H::CameraTilt(measure),
             Command::Stop => return None,
@@ -500,12 +500,17 @@ mod tests {
         assert!(matches!(read(r#"{"type":"centre","centre":"{}"}"#), Ok(Command::Centre { centre }) if centre == "{}"));
         assert!(matches!(read(r#"{"type":"fov","fovDeg":61.5}"#), Ok(Command::Fov { fov_deg }) if fov_deg == 61.5));
         assert!(matches!(
-            read(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0,"afterHold":0.5}"#),
-            Ok(Command::Smoothing { filter, amount, hold_moves, after_hold, after_hold_filter: None }) if filter == "hold" && amount == 0.75 && hold_moves == 0.0 && after_hold == 0.5
+            read(r#"{"type":"smoothing","filter":"headlock","amount":0.75,"headlockMoves":0,"afterHeadlock":0.5}"#),
+            Ok(Command::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter: None }) if filter == "headlock" && amount == 0.75 && headlock_moves == 0.0 && after_headlock == 0.5
         ));
         assert!(matches!(
-            read(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0,"afterHold":0.75,"afterHoldFilter":"accela"}"#),
-            Ok(Command::Smoothing { after_hold_filter: Some(f), .. }) if f == "accela"
+            read(r#"{"type":"smoothing","filter":"headlock","amount":0.75,"headlockMoves":0,"afterHeadlock":0.75,"afterHeadlockFilter":"accela"}"#),
+            Ok(Command::Smoothing { after_headlock_filter: Some(f), .. }) if f == "accela"
+        ));
+        // (The old names of Headlock and its fields.)
+        assert!(matches!(
+            read(r#"{"type":"smoothing","filter":"hold","amount":0.75,"holdMoves":0.1,"afterHold":0.5,"afterHoldFilter":"accela"}"#),
+            Ok(Command::Smoothing { headlock_moves, after_headlock, after_headlock_filter: Some(f), .. }) if headlock_moves == 0.1 && after_headlock == 0.5 && f == "accela"
         ));
         for (name, reads) in [("one", PoseReads::One), ("two", PoseReads::Two), ("four", PoseReads::Four), ("spread", PoseReads::Spread), ("all", PoseReads::All)] {
             assert!(matches!(read(&format!(r#"{{"type":"pose-reads","reads":"{name}"}}"#)), Ok(Command::PoseReads { reads: named }) if named == reads), "{name}");

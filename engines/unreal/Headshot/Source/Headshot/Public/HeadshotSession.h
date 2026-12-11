@@ -78,8 +78,8 @@ public:
 	int32 PushFrame(const uint8* Luma, int32 Stride, int32 Width, int32 Height, int64 CaptureNs);
 	int32 Recenter();
 	int32 SetFov(double FovDeg);
-	// The runtime's own hold moves and after-hold by default (WEBCAM_SMOOTHING in crates/headshot/src/output.rs).
-	int32 SetSmoothing(const FString& Filter, double Amount, double HoldMoves = 0.25, double AfterHold = 0.35, const FString& AfterHoldFilter = FString());
+	// The runtime's own headlock moves and after-headlock by default (WEBCAM_SMOOTHING in crates/headshot/src/output.rs).
+	int32 SetSmoothing(const FString& Filter, double Amount, double HeadlockMoves = 0.25, double AfterHeadlock = 0.35, const FString& AfterHeadlockFilter = FString());
 	int32 SetCentre(const FString& Kept);
 	// The centre last taken, to keep (HEADSHOT_EVENT_CENTRE_TAKEN says when there is one).
 	int32 Kept(FString& Out);

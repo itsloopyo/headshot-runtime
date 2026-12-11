@@ -53,9 +53,9 @@ fn live_session_on_a_recording() {
     }
     assert!(session.set_pose_reads("most").is_err());
     assert!(session.set_smoothing("loud", "one-euro", 0.5, 0.5, 0.5).is_err());
-    assert!(session.set_smoothing("hold", "one-euro", f64::NAN, 0.5, 0.5).is_err());
+    assert!(session.set_smoothing("headlock", "one-euro", f64::NAN, 0.5, 0.5).is_err());
     assert!(session.set_fov(0.0).is_err());
-    session.set_smoothing("hold", "one-euro", 0.5, 0.5, 0.5).unwrap();
+    session.set_smoothing("headlock", "one-euro", 0.5, 0.5, 0.5).unwrap();
 
     let mut halves = [Count::default(), Count::default()];
     let mut luma = vec![0u8; w * h];

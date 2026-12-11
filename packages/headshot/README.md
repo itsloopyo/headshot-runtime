@@ -130,18 +130,18 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.25, afterHold: 0.35, afterHoldFilter: 'accela' });
+tracker.setSmoothing({ filter: 'headlock', amount: 0.5, headlockMoves: 0.25, afterHeadlock: 0.35, afterHeadlockFilter: 'accela' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
 
 | Field | What it is |
 |-------|------------|
-| `filter` | `'steady'`, `'hold'`, `'accela'`, `'one-euro'` or `'off'`. |
-| `amount` | For `hold`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
-| `holdMoves` | For `hold`: how firmly the axes that aren't moving are held while another one moves, 0 to 1. |
-| `afterHold` | For `hold`: the amount of a second filter run after it, 0 for none. |
-| `afterHoldFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
+| `filter` | `'steady'`, `'headlock'`, `'accela'`, `'one-euro'` or `'off'`. |
+| `amount` | For `headlock`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
+| `headlockMoves` | For `headlock`: how firmly the axes that aren't moving are held while another one moves, 0 to 1. |
+| `afterHeadlock` | For `headlock`: the amount of a second filter run after it, 0 for none. |
+| `afterHeadlockFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
 
 Each filter runs at most once. `off` gives the pose as the tracker read it.
 
@@ -149,12 +149,12 @@ Each filter runs at most once. `off` gives the pose as the tracker read it.
 whether the head is moving. While the head is still, it averages out the net's frame-to-frame
 noise. While the head turned, it ran 7 to 10 ms behind the pose on my recordings. It has no amount.
 
-`hold` runs on `steady`'s output. It watches the face to tell whether the head is moving. It keeps
+`headlock` runs on `steady`'s output. It watches the face to tell whether the head is moving. It keeps
 a still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
-The filter after it smooths a moving head. The higher `afterHold` is, the further the pose lags
-behind the head. The default is `accela` at 0.35, with `hold` at 0.5 and `holdMoves` at 0.25. On my
-recordings, with `hold` at 0.5 and `holdMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to 20
+The filter after it smooths a moving head. The higher `afterHeadlock` is, the further the pose lags
+behind the head. The default is `accela` at 0.35, with `headlock` at 0.5 and `headlockMoves` at 0.25. On my
+recordings, with `headlock` at 0.5 and `headlockMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to 20
 degrees a second by about 0.14 s and a faster one by about 0.09 s. `one-euro` at 0.75 trailed by as
 much and was smoother on a move, but with the head still, yaw swayed by about a tenth of a degree,
 against a hundredth with `accela`.
@@ -519,7 +519,7 @@ the headphones were lined up with the face. An app that gives `headshot_arkit_st
 camera's own frame passes the device's up in that frame to `headshot_arkit_set_camera_up`, from its
 gravity sensor.
 
-ARKit's poses are smoothed like the Headshot tracker's, with Hold and then the filter after it, but
+ARKit's poses are smoothed like the Headshot tracker's, with Headlock and then the filter after it, but
 here the pose's own speed tells whether the head is moving. An app that sets the smoothing starts
 from the runtime's defaults: `headshot_default_smoothing(&s)` gives every setting,
 `headshot_arkit_set_all_smoothing` sets them, and `headshot_arkit_filters_for(knob, vision,

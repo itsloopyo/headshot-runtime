@@ -194,14 +194,14 @@ fn accela_holds_arkits_depth_to_no_least_gain() {
 }
 
 #[test]
-fn hold_accela_and_one_euro_smooth_arkits_poses() {
+fn headlock_accela_and_one_euro_smooth_arkits_poses() {
     assert!(ArkitOutput::new(Engine::Steady, 0.5).is_err());
     assert!(ArkitOutput::new(Engine::Off, 0.5).is_err());
     let mut out = ArkitOutput::new(Engine::Accela, 0.5).unwrap();
     assert!(out.set_smoothing(Engine::Steady, 0.5).is_err());
-    assert!(out.set_smoothing(Engine::Hold, 0.5).is_ok());
+    assert!(out.set_smoothing(Engine::Headlock, 0.5).is_ok());
     assert!(out.set_smoothing(Engine::OneEuro, 0.2).is_ok());
-    assert!(out.set_all_smoothing(&Smoothing { after_engine: Engine::Hold, ..WEBCAM_SMOOTHING }).is_err());
+    assert!(out.set_all_smoothing(&Smoothing { after_engine: Engine::Headlock, ..WEBCAM_SMOOTHING }).is_err());
 }
 
 /// A head that turns, stops and sits with a little noise on it, for 3 s.
@@ -218,9 +218,9 @@ fn run(out: &mut ArkitOutput) -> Vec<Pose> {
 
 #[test]
 fn nothing_asked_and_the_runtime_default_asked_smooth_alike() {
-    let untouched = run(&mut ArkitOutput::new(Engine::Hold, WEBCAM_SMOOTHING.knob).unwrap());
+    let untouched = run(&mut ArkitOutput::new(Engine::Headlock, WEBCAM_SMOOTHING.knob).unwrap());
     assert_eq!(untouched, run(&mut ArkitOutput::with(&WEBCAM_SMOOTHING).unwrap()));
-    let mut set = ArkitOutput::new(Engine::Hold, WEBCAM_SMOOTHING.knob).unwrap();
+    let mut set = ArkitOutput::new(Engine::Headlock, WEBCAM_SMOOTHING.knob).unwrap();
     set.set_all_smoothing(&WEBCAM_SMOOTHING).unwrap();
     assert_eq!(untouched, run(&mut set));
 }
@@ -235,8 +235,8 @@ fn run_after_accela(out: &mut ArkitOutput, ask: impl FnOnce(&mut ArkitOutput)) -
 }
 
 #[test]
-fn hold_asked_by_engine_and_knob_and_the_runtime_default_asked_smooth_alike_after_another_filter() {
-    let by_knob = run_after_accela(&mut ArkitOutput::new(Engine::Accela, 0.9).unwrap(), |o| o.set_smoothing(Engine::Hold, WEBCAM_SMOOTHING.knob).unwrap());
+fn headlock_asked_by_engine_and_knob_and_the_runtime_default_asked_smooth_alike_after_another_filter() {
+    let by_knob = run_after_accela(&mut ArkitOutput::new(Engine::Accela, 0.9).unwrap(), |o| o.set_smoothing(Engine::Headlock, WEBCAM_SMOOTHING.knob).unwrap());
     let whole = run_after_accela(&mut ArkitOutput::new(Engine::Accela, 0.9).unwrap(), |o| o.set_all_smoothing(&WEBCAM_SMOOTHING).unwrap());
     assert_eq!(by_knob, whole);
     assert_ne!(by_knob[..30], by_knob[30..60], "the head moved");
@@ -246,11 +246,11 @@ fn hold_asked_by_engine_and_knob_and_the_runtime_default_asked_smooth_alike_afte
 fn a_smoothing_refused_changes_nothing() {
     let untouched = run_after_accela(&mut ArkitOutput::with(&WEBCAM_SMOOTHING).unwrap(), |_| ());
     for refuse in [
-        (|o: &mut ArkitOutput| o.set_all_smoothing(&Smoothing { after_engine: Engine::Hold, knob: 0.9, ..WEBCAM_SMOOTHING })) as fn(&mut ArkitOutput) -> Result<(), String>,
+        (|o: &mut ArkitOutput| o.set_all_smoothing(&Smoothing { after_engine: Engine::Headlock, knob: 0.9, ..WEBCAM_SMOOTHING })) as fn(&mut ArkitOutput) -> Result<(), String>,
         |o| o.set_all_smoothing(&Smoothing { engine: Engine::Steady, ..WEBCAM_SMOOTHING }),
         |o| o.set_smoothing(Engine::Off, 0.9),
-        |o| o.set_smoothing(Engine::Hold, f64::NAN),
-        |o| o.set_filters(Engine::Hold, 0.9, SmoothingParams::arkit(0.9), 0.0),
+        |o| o.set_smoothing(Engine::Headlock, f64::NAN),
+        |o| o.set_filters(Engine::Headlock, 0.9, SmoothingParams::arkit(0.9), 0.0),
     ] {
         let got = run_after_accela(&mut ArkitOutput::with(&WEBCAM_SMOOTHING).unwrap(), |o| assert!(refuse(o).is_err()));
         assert_eq!(untouched, got);
@@ -258,7 +258,7 @@ fn a_smoothing_refused_changes_nothing() {
 }
 
 #[test]
-fn hold_smooths_arkits_poses_as_a_pose_filter_does() {
+fn headlock_smooths_arkits_poses_as_a_pose_filter_does() {
     // After the first frame's centre, with the head turned no further, the centred pose is the
     // pose as read.
     let mut out = ArkitOutput::with(&WEBCAM_SMOOTHING).unwrap();
@@ -278,11 +278,11 @@ fn hold_smooths_arkits_poses_as_a_pose_filter_does() {
 }
 
 #[test]
-fn hold_holds_a_still_head_through_its_noise() {
+fn headlock_holds_a_still_head_through_its_noise() {
     let poses = run(&mut ArkitOutput::with(&WEBCAM_SMOOTHING).unwrap());
     let last_second = &poses[120..];
     let steps = last_second.windows(2).map(|w| (w[1].yaw - w[0].yaw).abs()).fold(0.0, f64::max);
-    // Accela at 1 after Hold steps 0.011 at most here.
+    // Accela at 1 after Headlock steps 0.011 at most here.
     assert!(steps < 0.02, "a still head's yaw stepped {steps} degrees a frame under noise of 0.1");
 }
 

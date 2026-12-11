@@ -26,15 +26,15 @@ fn kotlin_engine(e: Engine) -> &'static str {
         Engine::Accela => "Engine.ACCELA",
         Engine::OneEuro => "Engine.ONE_EURO",
         Engine::Steady => "Engine.STEADY",
-        Engine::Hold => "Engine.HOLD",
+        Engine::Headlock => "Engine.HEADLOCK",
     }
 }
 
 fn kotlin_after(e: Engine) -> &'static str {
     match e {
-        Engine::OneEuro => "AfterHold.ONE_EURO",
-        Engine::Accela => "AfterHold.ACCELA",
-        other => panic!("{other:?} does not run after Hold"),
+        Engine::OneEuro => "AfterHeadlock.ONE_EURO",
+        Engine::Accela => "AfterHeadlock.ACCELA",
+        other => panic!("{other:?} does not run after Headlock"),
     }
 }
 
@@ -44,8 +44,16 @@ fn the_kotlin_smoothing_defaults_are_the_runtime_s() {
     assert_eq!(default_of("engine"), kotlin_engine(w.engine));
     assert_eq!(default_of("knob").parse::<f64>().unwrap(), w.knob);
     assert_eq!(default_of("moves").parse::<f64>().unwrap(), w.moves);
-    assert_eq!(default_of("afterHold").parse::<f64>().unwrap(), w.after_hold);
-    assert_eq!(default_of("afterHoldEngine"), kotlin_after(w.after_engine));
+    assert_eq!(default_of("afterHeadlock").parse::<f64>().unwrap(), w.after_headlock);
+    assert_eq!(default_of("afterHeadlockEngine"), kotlin_after(w.after_engine));
+}
+
+#[test]
+fn the_kotlin_engine_labels_are_the_runtime_s() {
+    for name in ["off", "accela", "one-euro", "steady", "headlock"] {
+        let label = Engine::from_name(name).unwrap().label();
+        assert!(KOTLIN.contains(&format!("(\"{name}\", \"{label}\")")), "{name} is {label}");
+    }
 }
 
 const SMOOTHER: &str = include_str!("../../../android/kotlin/com/itsloopyo/headshot/HeadshotSmoother.kt");

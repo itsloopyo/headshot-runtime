@@ -3,7 +3,7 @@
 
 use headshot::calibration::Tick;
 use headshot::camera_tilt::{self, CameraTilt};
-use headshot::hold::Signals;
+use headshot::headlock::Signals;
 use headshot::kept::read_kept;
 use headshot::pose::Pose;
 use headshot::publisher::{check_fov, check_smoothing, let_go, pose_json, Published, Publisher, NEVER_FRESH, STALE_NS};
@@ -139,14 +139,14 @@ fn the_field_of_view_and_smoothing_a_line_asks_for_are_checked() {
     assert!(check_smoothing(0.0, 0.5, 1.0).is_ok());
     // (NaN is what a number left out comes as from JavaScript to the browser's tracker.)
     for bad in [-0.1, 1.5, f64::NAN, f64::INFINITY] {
-        for (amount, hold_moves, after_hold) in [(bad, 0.0, 0.0), (0.0, bad, 0.0), (0.0, 0.0, bad)] {
-            assert!(check_smoothing(amount, hold_moves, after_hold).is_err(), "{amount} {hold_moves} {after_hold}");
+        for (amount, headlock_moves, after_headlock) in [(bad, 0.0, 0.0), (0.0, bad, 0.0), (0.0, 0.0, bad)] {
+            assert!(check_smoothing(amount, headlock_moves, after_headlock).is_err(), "{amount} {headlock_moves} {after_headlock}");
         }
     }
     let mut p = Publisher::new(56.0);
-    assert_eq!(p.set_line_smoothing("hold", 1.5, 0.0, 0.0, None).unwrap_err(), "a smoothing amount, holdMoves or afterHold that is not from 0 to 1");
+    assert_eq!(p.set_line_smoothing("headlock", 1.5, 0.0, 0.0, None).unwrap_err(), "a smoothing amount, headlockMoves or afterHeadlock that is not from 0 to 1");
     assert!(p.set_line_smoothing("no-such", 0.5, 0.0, 0.0, None).is_err());
-    assert_eq!(p.output.engine(), Engine::Hold, "a refused smoothing changes nothing");
+    assert_eq!(p.output.engine(), Engine::Headlock, "a refused smoothing changes nothing");
     p.set_line_smoothing("accela", 0.5, 0.0, 0.0, None).unwrap();
     assert_eq!(p.output.engine(), Engine::Accela);
 }

@@ -24,34 +24,34 @@ function write(store, key, value) {
 }
 const local = () => localStorage, session = () => sessionStorage;
 
-// The smoothing controls in the menu (#filter, #amount, #hold-moves, #after-filter, #after-hold,
-// .hold-only rows and #smoothing-defaults), started from what this browser kept. `changed` is
+// The smoothing controls in the menu (#filter, #amount, #headlock-moves, #after-filter, #after-headlock,
+// .headlock-only rows and #smoothing-defaults), started from what this browser kept. `changed` is
 // told each new choice. Gives what the controls are set to now.
 const SMOOTHING_KEY = 'headshot-demo-smoothing';
 export function smoothingControls(changed) {
   const filterPick = document.getElementById('filter');
   const amountRow = document.getElementById('amount-row');
   const amount = document.getElementById('amount');
-  const holdMoves = document.getElementById('hold-moves');
+  const headlockMoves = document.getElementById('headlock-moves');
   const afterFilterPick = document.getElementById('after-filter');
-  const afterHold = document.getElementById('after-hold');
-  const holdOnly = document.querySelectorAll('#smoothing .hold-only');
+  const afterHeadlock = document.getElementById('after-headlock');
+  const headlockOnly = document.querySelectorAll('#smoothing .headlock-only');
   const current = () => ({
     filter: filterPick.value,
     amount: amount.valueAsNumber / 100,
-    holdMoves: holdMoves.valueAsNumber / 100,
-    afterHold: afterHold.valueAsNumber / 100,
-    afterHoldFilter: afterFilterPick.value,
+    headlockMoves: headlockMoves.valueAsNumber / 100,
+    afterHeadlock: afterHeadlock.valueAsNumber / 100,
+    afterHeadlockFilter: afterFilterPick.value,
   });
   function show(s) {
     filterPick.value = s.filter;
-    afterFilterPick.value = s.afterHoldFilter;
+    afterFilterPick.value = s.afterHeadlockFilter;
     amount.value = String(Math.round(s.amount * 100));
-    holdMoves.value = String(Math.round(s.holdMoves * 100));
-    afterHold.value = String(Math.round(s.afterHold * 100));
-    for (const slider of [amount, holdMoves, afterHold]) slider.nextElementSibling.textContent = slider.value;
+    headlockMoves.value = String(Math.round(s.headlockMoves * 100));
+    afterHeadlock.value = String(Math.round(s.afterHeadlock * 100));
+    for (const slider of [amount, headlockMoves, afterHeadlock]) slider.nextElementSibling.textContent = slider.value;
     amountRow.hidden = filterPick.value === 'steady' || filterPick.value === 'off';
-    for (const row of holdOnly) row.hidden = filterPick.value !== 'hold';
+    for (const row of headlockOnly) row.hidden = filterPick.value !== 'headlock';
   }
   function chosen() {
     const s = current();
@@ -62,7 +62,7 @@ export function smoothingControls(changed) {
   show({ ...DEFAULT_SMOOTHING, ...read(local, SMOOTHING_KEY) });
   // (A kept filter this page no longer offers leaves its picker empty.)
   if (!filterPick.value || !afterFilterPick.value) show(DEFAULT_SMOOTHING);
-  for (const input of [filterPick, amount, holdMoves, afterFilterPick, afterHold]) input.addEventListener('input', chosen);
+  for (const input of [filterPick, amount, headlockMoves, afterFilterPick, afterHeadlock]) input.addEventListener('input', chosen);
   // (Defaults forgets what this browser kept rather than keeping today's defaults, so the page follows the package's
   // defaults when they change.)
   document.getElementById('smoothing-defaults').addEventListener('click', () => {

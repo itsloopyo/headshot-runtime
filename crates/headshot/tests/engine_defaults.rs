@@ -8,22 +8,22 @@ use headshot::output::WEBCAM_SMOOTHING;
 use headshot::smoothing::Engine;
 
 #[test]
-fn the_engine_packages_and_the_readme_state_the_runtime_s_hold_moves_and_after_hold() {
-    let (moves, after) = (WEBCAM_SMOOTHING.moves, WEBCAM_SMOOTHING.after_hold);
-    let filter = ["one-euro", "accela"].into_iter().find(|f| Engine::after_hold_from_name(Some(f)) == Ok(WEBCAM_SMOOTHING.after_engine)).expect("the filter after Hold has a name");
+fn the_engine_packages_and_the_readme_state_the_runtime_s_headlock_moves_and_after_headlock() {
+    let (moves, after) = (WEBCAM_SMOOTHING.moves, WEBCAM_SMOOTHING.after_headlock);
+    let filter = ["one-euro", "accela"].into_iter().find(|f| Engine::after_headlock_from_name(Some(f)) == Ok(WEBCAM_SMOOTHING.after_engine)).expect("the filter after Headlock has a name");
     for (file, source, copy) in [
         ("engines/godot/src/headshot_session.cpp", include_str!("../../../engines/godot/src/headshot_session.cpp"), format!("&HeadshotSession::set_smoothing, DEFVAL({moves:?}), DEFVAL({after:?}), DEFVAL(String())")),
         (
             "engines/unity/com.itsloopyo.headshot/Runtime/HeadshotSession.cs",
             include_str!("../../../engines/unity/com.itsloopyo.headshot/Runtime/HeadshotSession.cs"),
-            format!("double holdMoves = {moves:?}, double afterHold = {after:?},"),
+            format!("double headlockMoves = {moves:?}, double afterHeadlock = {after:?},"),
         ),
         (
             "engines/unreal/Headshot/Source/Headshot/Public/HeadshotSession.h",
             include_str!("../../../engines/unreal/Headshot/Source/Headshot/Public/HeadshotSession.h"),
-            format!("double HoldMoves = {moves:?}, double AfterHold = {after:?},"),
+            format!("double HeadlockMoves = {moves:?}, double AfterHeadlock = {after:?},"),
         ),
-        ("packages/headshot/README.md", include_str!("../../../packages/headshot/README.md"), format!("amount: {:?}, holdMoves: {moves:?}, afterHold: {after:?}, afterHoldFilter: '{filter}' }}", WEBCAM_SMOOTHING.knob)),
+        ("packages/headshot/README.md", include_str!("../../../packages/headshot/README.md"), format!("amount: {:?}, headlockMoves: {moves:?}, afterHeadlock: {after:?}, afterHeadlockFilter: '{filter}' }}", WEBCAM_SMOOTHING.knob)),
     ] {
         assert!(source.contains(&copy), "{file} does not say {copy:?}");
     }

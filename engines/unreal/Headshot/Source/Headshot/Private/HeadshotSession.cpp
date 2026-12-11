@@ -212,12 +212,12 @@ int32 FHeadshotSession::SetFov(double FovDeg)
 	return Ready() ? Done(Library->session_set_fov(Session, FovDeg)) : ErrNotOpen;
 }
 
-int32 FHeadshotSession::SetSmoothing(const FString& Filter, double Amount, double HoldMoves, double AfterHold, const FString& AfterHoldFilter)
+int32 FHeadshotSession::SetSmoothing(const FString& Filter, double Amount, double HeadlockMoves, double AfterHeadlock, const FString& AfterHeadlockFilter)
 {
 	if (!Ready()) return ErrNotOpen;
 	const FTCHARToUTF8 F(*Filter);
-	const FTCHARToUTF8 After(*AfterHoldFilter);
-	return Done(Library->session_set_smoothing(Session, F.Get(), Amount, HoldMoves, AfterHold, AfterHoldFilter.IsEmpty() ? nullptr : After.Get()));
+	const FTCHARToUTF8 After(*AfterHeadlockFilter);
+	return Done(Library->session_set_smoothing(Session, F.Get(), Amount, HeadlockMoves, AfterHeadlock, AfterHeadlockFilter.IsEmpty() ? nullptr : After.Get()));
 }
 
 int32 FHeadshotSession::SetCentre(const FString& Kept)

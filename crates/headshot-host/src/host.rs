@@ -69,7 +69,7 @@ pub enum Command {
     Centre(String),
     /// The camera's diagonal field of view in degrees. The centre goes.
     Fov(f64),
-    Smoothing { filter: String, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<String> },
+    Smoothing { filter: String, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: Option<String> },
     /// Which of the pose net's reads a tracked frame takes, from the next frame read.
     PoseReads(PoseReads),
     /// Whether the camera's tilt is measured at each start, where [`Config::camera_tilt`] has it
@@ -545,8 +545,8 @@ impl Running<'_> {
                 Ok(()) => self.publisher.ask_fov(fov_deg),
                 Err(why) => self.out.error(why),
             },
-            Command::Smoothing { filter, amount, hold_moves, after_hold, after_hold_filter } => {
-                if let Err(why) = self.publisher.set_line_smoothing(&filter, amount, hold_moves, after_hold, after_hold_filter.as_deref()) {
+            Command::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter } => {
+                if let Err(why) = self.publisher.set_line_smoothing(&filter, amount, headlock_moves, after_headlock, after_headlock_filter.as_deref()) {
                     self.out.error(why);
                 }
             }
@@ -682,7 +682,7 @@ impl Running<'_> {
             Err(TryRecvError::Disconnected) => return Err(lane_ended()),
         }
         let engine = self.publisher.output.engine();
-        self.tracker.set_registering(engine == Engine::Hold);
+        self.tracker.set_registering(engine == Engine::Headlock);
         self.tracker.set_steadying(engine.steadies());
         let admitted = self.tracker.admit(&Frame { luma: &grey.luma, width: grey.width, height: grey.height, capture_ns: grey.capture_ns })?;
         self.watch_tilt(grey);

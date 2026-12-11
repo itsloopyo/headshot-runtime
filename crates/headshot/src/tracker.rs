@@ -32,7 +32,7 @@ use serde::Serialize;
 use crate::coherence::{self, Coherence, Verdict};
 use crate::flow::{Flow, Registrar};
 use crate::fmath;
-use crate::hold::Signals;
+use crate::headlock::Signals;
 use crate::jump_gate::{Held, JumpGate};
 use crate::keyed_depth::KeyedDepth;
 use crate::latency::{LatencyWindow, ReadRate};
@@ -476,12 +476,12 @@ pub struct Tracker<N> {
     watchdog_hits: u32,
     no_face_runs: u32,
     jump_gate: JumpGate,
-    /// [`crate::steady`] on the published pose, for the hosts' Steady and Hold engines; None
+    /// [`crate::steady`] on the published pose, for the hosts' Steady and Headlock engines; None
     /// while the host smooths by another engine or not at all, which get the pose as read.
     steady: Option<Steady>,
     unsteadied: Option<Pose>,
     reading_z: Option<f64>,
-    /// Registers the face between frames only for [`crate::hold`], which alone reads it.
+    /// Registers the face between frames only for [`crate::headlock`], which alone reads it.
     registrar: Option<Registrar>,
     /// The face's registered motion on the frame being read, in the crop it was read through.
     flow: Option<Flow>,
@@ -634,7 +634,7 @@ impl<N: PoseNets> Tracker<N> {
         self.tracking
     }
 
-    /// What the last published pose's frame showed of the face's motion, for [`crate::hold`].
+    /// What the last published pose's frame showed of the face's motion, for [`crate::headlock`].
     pub fn signals(&self) -> Signals {
         Signals { motion: self.motion, flow: self.flow, distance_cm: self.unsteadied.map(|p| p.z) }
     }

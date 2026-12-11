@@ -35,8 +35,8 @@ internal object HeadshotNative {
     @JvmStatic external fun setPoseReads(handle: Long, reads: String)
     @JvmStatic external fun restart(handle: Long)
     @JvmStatic external fun restartSmoothing(handle: Long)
-    /** Throws [IllegalArgumentException] for a name it does not know, or a knob, moves or afterHold below 0 or not finite. */
-    @JvmStatic external fun setSmoothing(handle: Long, engine: String, afterHoldEngine: String, knob: Double, moves: Double, afterHold: Double)
+    /** Throws [IllegalArgumentException] for a name it does not know, or a knob, moves or afterHeadlock below 0 or not finite. */
+    @JvmStatic external fun setSmoothing(handle: Long, engine: String, afterHeadlockEngine: String, knob: Double, moves: Double, afterHeadlock: Double)
     /** [params] in crates/headshot-jni's FILTER_PARAMS order. Throws [IllegalArgumentException] for one below 0 or not finite. */
     @JvmStatic external fun setFilterParams(handle: Long, params: DoubleArray, leadMs: Double)
     @JvmStatic external fun frame(handle: Long, luma: ByteBuffer, width: Int, height: Int, captureNs: Long, out: DoubleArray): Int

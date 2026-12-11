@@ -32,7 +32,7 @@ measured from the camera's first frames: `bCameraTilt` in the game's config turn
 |---|---|
 | `TurnOn()`, `TurnOff()` | Open and close the camera. |
 | `Recenter()` | Sets the centre to where the head is now. Bind it to an action in the game's input (Enhanced Input or the old input). |
-| `SetSmoothing(Filter, Amount)` | `"off"`, `"accela"`, `"one-euro"`, `"steady"` or `"hold"`, amount 0 to 1. |
+| `SetSmoothing(Filter, Amount)` | `"off"`, `"accela"`, `"one-euro"`, `"steady"` or `"headlock"`, amount 0 to 1. |
 | `SetFovDeg(FovDeg)` | The camera's diagonal field of view, 56 until set. Changing it means a new centre. |
 | `CameraId` | The camera to open, by its `Id`; empty for the system's choice. On Windows that is the first real camera that gives a picture, or a virtual one (NDI's, say) only when there is no real camera. Takes effect at the next `TurnOn()`. |
 | `ListCameras()`, `OnCamerasListed` | Asks for the cameras, each an `Id` and a `Label`, for a picker that sets `CameraId`; the delegate gives them, or why not. |

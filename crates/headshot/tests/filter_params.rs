@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
 
-use headshot::hold::Signals;
+use headshot::headlock::Signals;
 use headshot::output::Output;
 use headshot::pose::Pose;
 use headshot::quat::from_euler_yxz;

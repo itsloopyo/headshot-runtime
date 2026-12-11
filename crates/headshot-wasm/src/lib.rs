@@ -215,16 +215,16 @@ pub fn pose_reads_per_frame(name: Option<String>) -> Result<u32, JsError> {
 }
 
 /// A host's smoothing settings, as [`HeadTracker::set_smoothing`] takes them. With no filter after
-/// Hold named it is [`WEBCAM_SMOOTHING`]'s.
-fn smoothing_of(filter: &str, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<&str>) -> Result<Smoothing, JsError> {
+/// Headlock named it is [`WEBCAM_SMOOTHING`]'s.
+fn smoothing_of(filter: &str, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: Option<&str>) -> Result<Smoothing, JsError> {
     let engine = Engine::from_name(filter).map_err(|e| JsError::new(&e))?;
-    let after_engine = match after_hold_filter {
+    let after_engine = match after_headlock_filter {
         None => WEBCAM_SMOOTHING.after_engine,
-        name => Engine::after_hold_from_name(name).map_err(|e| JsError::new(&e))?,
+        name => Engine::after_headlock_from_name(name).map_err(|e| JsError::new(&e))?,
     };
     // (A number left out comes from JavaScript as NaN, which the filters would carry on every pose after.)
-    check_smoothing(amount, hold_moves, after_hold).map_err(|e| JsError::new(&e))?;
-    Ok(Smoothing { engine, knob: amount, moves: hold_moves, after_engine, after_hold })
+    check_smoothing(amount, headlock_moves, after_headlock).map_err(|e| JsError::new(&e))?;
+    Ok(Smoothing { engine, knob: amount, moves: headlock_moves, after_engine, after_headlock })
 }
 
 fn set(o: &Object, key: &str, v: JsValue) {
@@ -293,7 +293,7 @@ impl HeadTracker {
                 t.set_pose_reads(reads);
             }
             let frame = Frame { luma: &luma, width, height, capture_ns: (capture_ms * 1e6) as i64 };
-            t.set_registering(engine == Engine::Hold);
+            t.set_registering(engine == Engine::Headlock);
             t.set_steadying(engine.steadies());
             let admitted = t.admit(&frame).map_err(|e| JsError::new(&e.to_string()))?;
             let measure_tilt = tilt.borrow_mut().as_mut().is_some_and(|w| {
@@ -381,14 +381,14 @@ impl HeadTracker {
         self.publisher.borrow_mut().give_centre(kept).map_err(|e| JsError::new(&e))
     }
 
-    /// The smoothing filter ("off", "accela", "one-euro", "steady" or "hold"), how heavily it
-    /// smooths, 0 lightest to 1 heaviest (steady has no amount), and for "hold" how firmly it holds an axis the head is not
+    /// The smoothing filter ("off", "accela", "one-euro", "steady" or "headlock"), how heavily it
+    /// smooths, 0 lightest to 1 heaviest (steady has no amount), and for "headlock" how firmly it holds an axis the head is not
     /// moving while it moves another, 0 to 1, and the amount of the filter run after it, 0 for
     /// none; that filter is "accela" (unnamed) or "one-euro".
     #[wasm_bindgen(js_name = setSmoothing)]
-    pub fn set_smoothing(&self, filter: &str, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<String>) -> Result<(), JsError> {
-        let s = smoothing_of(filter, amount, hold_moves, after_hold, after_hold_filter.as_deref())?;
-        self.publisher.borrow_mut().output.set_smoothing(s.engine, s.after_engine, s.knob, s.moves, s.after_hold).map_err(|e| JsError::new(&e))
+    pub fn set_smoothing(&self, filter: &str, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: Option<String>) -> Result<(), JsError> {
+        let s = smoothing_of(filter, amount, headlock_moves, after_headlock, after_headlock_filter.as_deref())?;
+        self.publisher.borrow_mut().output.set_smoothing(s.engine, s.after_engine, s.knob, s.moves, s.after_headlock).map_err(|e| JsError::new(&e))
     }
 
     /// Which of the pose net's reads a tracked frame takes, from the next frame taken: "one", "two", "four" (what it
@@ -502,8 +502,8 @@ impl PoseFilter {
     /// As [`HeadTracker::set_smoothing`], but for "steady" (Steady reads the Headshot tracker's
     /// picture, which a pose from elsewhere does not come with).
     #[wasm_bindgen(js_name = setSmoothing)]
-    pub fn set_smoothing(&mut self, filter: &str, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: Option<String>) -> Result<(), JsError> {
-        let s = smoothing_of(filter, amount, hold_moves, after_hold, after_hold_filter.as_deref())?;
+    pub fn set_smoothing(&mut self, filter: &str, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: Option<String>) -> Result<(), JsError> {
+        let s = smoothing_of(filter, amount, headlock_moves, after_headlock, after_headlock_filter.as_deref())?;
         self.filter.set_smoothing(&s).map_err(|e| JsError::new(&e))
     }
 

@@ -61,7 +61,7 @@ public:
     int push_frame(const PackedByteArray &luma, int64_t stride, int64_t width, int64_t height, int64_t capture_ns);
     int recenter();
     int set_fov(double fov_deg);
-    int set_smoothing(const String &filter, double amount, double hold_moves, double after_hold, const String &after_hold_filter);
+    int set_smoothing(const String &filter, double amount, double headlock_moves, double after_headlock, const String &after_headlock_filter);
     int set_centre(const String &kept);
     String kept();
     int set_opentrack_port(int64_t port);

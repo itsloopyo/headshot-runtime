@@ -2,7 +2,7 @@
 // Copyright (c) 2026 itsloopyo
 
 //! What a pose from ARKit's face tracking goes through: put on
-//! OpenTrack's axes, taken relative to the centre ([`crate::guided`]), then smoothed: by Hold
+//! OpenTrack's axes, taken relative to the centre ([`crate::guided`]), then smoothed: by Headlock
 //! as a [`PoseFilter`] smooths a pose, which is how it starts ([`WEBCAM_SMOOTHING`]), or by
 //! Accela or One Euro with a short average after to take up a spike on one frame. The app
 //! scales the pose by its own sensitivities and sends it.
@@ -47,7 +47,7 @@ pub struct ArkitOutput {
     knob: f64,
     params: SmoothingParams,
     smoother: Smoother,
-    /// Hold, and the filter after it, when the engine is Hold.
+    /// Headlock, and the filter after it, when the engine is Headlock.
     held: PoseFilter,
     /// The pose given last, for the average, and the capture time of the frame before this one.
     last: Option<Pose>,
@@ -66,12 +66,12 @@ fn checked_knob(knob: f64) -> Result<f64, String> {
 
 fn checked(engine: Engine) -> Result<Engine, String> {
     match engine {
-        Engine::Accela | Engine::OneEuro | Engine::Hold => Ok(engine),
-        other => Err(format!("ARKit's poses are smoothed by hold, accela or one-euro, not {other:?}")),
+        Engine::Accela | Engine::OneEuro | Engine::Headlock => Ok(engine),
+        other => Err(format!("ARKit's poses are smoothed by headlock, accela or one-euro, not {other:?}")),
     }
 }
 
-/// `engine` at `knob`, Hold with the rest of [`WEBCAM_SMOOTHING`].
+/// `engine` at `knob`, Headlock with the rest of [`WEBCAM_SMOOTHING`].
 fn smoothing(engine: Engine, knob: f64) -> Smoothing {
     Smoothing { engine, knob, ..WEBCAM_SMOOTHING }
 }
@@ -79,7 +79,7 @@ fn smoothing(engine: Engine, knob: f64) -> Smoothing {
 impl ArkitOutput {
     /// A session about to start: its first tracked frame is the centre. `knob` is the
     /// smoothing, 0 for none at all to 1 heaviest, whatever the engine (where an [`crate::output::Output`]'s
-    /// Hold at 0 still holds lightly); one that is not finite is refused. Hold holds an axis the
+    /// Headlock at 0 still holds lightly); one that is not finite is refused. Headlock holds an axis the
     /// head is not moving and runs a filter after it as [`WEBCAM_SMOOTHING`] does.
     pub fn new(engine: Engine, knob: f64) -> Result<ArkitOutput, String> {
         ArkitOutput::with(&smoothing(engine, knob))
@@ -107,7 +107,7 @@ impl ArkitOutput {
 
     /// As [`ArkitOutput::set_smoothing`], with every smoothing setting given.
     pub fn set_all_smoothing(&mut self, smoothing: &Smoothing) -> Result<(), String> {
-        // (First, as it is the one that refuses the filter after Hold: nothing is changed by a
+        // (First, as it is the one that refuses the filter after Headlock: nothing is changed by a
         // smoothing refused.)
         let engine = checked(smoothing.engine)?;
         let knob = checked_knob(smoothing.knob)?;
@@ -119,10 +119,10 @@ impl ArkitOutput {
     /// As [`ArkitOutput::set_smoothing`], with each filter's numbers as given and not as the
     /// knob would set them, for an app that lets each be set by hand after the knob. The knob
     /// still says whether there is any smoothing at all. `lead_s` is how far One Euro's output
-    /// is led, in seconds. These are Accela's and One Euro's numbers, so Hold is refused here.
+    /// is led, in seconds. These are Accela's and One Euro's numbers, so Headlock is refused here.
     pub fn set_filters(&mut self, engine: Engine, knob: f64, params: SmoothingParams, lead_s: f64) -> Result<(), String> {
-        if checked(engine)? == Engine::Hold {
-            return Err(String::from("each filter's numbers are accela's and one-euro's: hold takes set_all_smoothing"));
+        if checked(engine)? == Engine::Headlock {
+            return Err(String::from("each filter's numbers are accela's and one-euro's: headlock takes set_all_smoothing"));
         }
         let knob = checked_knob(knob)?;
         self.apply(engine, knob, params, lead_s);
@@ -217,7 +217,7 @@ impl ArkitOutput {
             self.last = Some(*centred);
             return *centred;
         }
-        if self.engine == Engine::Hold {
+        if self.engine == Engine::Headlock {
             return self.held.filter(centred);
         }
         let mut out = self.smoother.filter(centred, time, self.engine);

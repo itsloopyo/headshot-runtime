@@ -464,7 +464,7 @@ mod tests {
 
     #[test]
     fn a_press_waiting_through_a_restart_takes_the_first_frame_after_it() {
-        let still = crate::hold::Signals { motion: 0.0, flow: None, distance_cm: Some(60.0) };
+        let still = crate::headlock::Signals { motion: 0.0, flow: None, distance_cm: Some(60.0) };
         let mut output = crate::output::Output::webcam_default();
         output.calibration.press(1000 * MS);
         let early = pose(Quat::IDENTITY, [0.0, 0.0, 60.0], 990);

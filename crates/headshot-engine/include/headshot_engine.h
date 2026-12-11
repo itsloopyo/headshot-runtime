@@ -233,9 +233,9 @@ int32_t headshot_session_push_frame(headshot_session *session, const uint8_t *lu
 int32_t headshot_session_recenter(headshot_session *session);
 // The camera's diagonal field of view, over 0 and under 180 degrees. The centre goes.
 int32_t headshot_session_set_fov(headshot_session *session, double fov_deg);
-// The smoothing: filter "off", "accela", "one-euro", "steady" or "hold"; amount, hold_moves and
-// after_hold from 0 to 1; after_hold_filter "one-euro", "accela" or NULL for the default.
-int32_t headshot_session_set_smoothing(headshot_session *session, const char *filter, double amount, double hold_moves, double after_hold, const char *after_hold_filter);
+// The smoothing: filter "off", "accela", "one-euro", "steady" or "headlock"; amount, headlock_moves and
+// after_headlock from 0 to 1; after_headlock_filter "one-euro", "accela" or NULL for the default.
+int32_t headshot_session_set_smoothing(headshot_session *session, const char *filter, double amount, double headlock_moves, double after_headlock, const char *after_headlock_filter);
 // A centre kept from an earlier session (headshot_session_kept), taken at the field of view set
 // now: HEADSHOT_EVENT_CENTRE_SET or HEADSHOT_EVENT_CENTRE_REFUSED.
 int32_t headshot_session_set_centre(headshot_session *session, const char *kept);

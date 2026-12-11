@@ -47,7 +47,7 @@ is under CC BY 4.0 (copyright 2024 ETH Zurich).
 | `turn_on()`, `turn_off()` | Open and close the camera. |
 | `recenter()` | Sets the centre to where the head is now. While an OpenTrack sender is followed it does nothing and gives `recenter_external`. |
 | `set_centre(kept)` | Gives back a centre from `centre_taken` (a centre taken, or levelled by the camera's tilt), for a game that keeps its own. |
-| `set_smoothing(filter, amount)` | `"off"`, `"accela"`, `"one-euro"`, `"steady"` or `"hold"`, amount 0 to 1. |
+| `set_smoothing(filter, amount)` | `"off"`, `"accela"`, `"one-euro"`, `"steady"` or `"headlock"`, amount 0 to 1. |
 | `status`, `status_message` | `UNAVAILABLE`, `LOADING`, `OFF`, `STARTING`, `NO_FACE`, `TRACKING`, `CAMERA_LOST` or `FAILED`, and why. |
 | `pose` | This frame's pose, or empty while no head is followed and until the tracker has locked on. |
 | `source` | `WEBCAM`, `OPENTRACK` or `OPENTRACK_REMOTE`: where the poses come from now. |

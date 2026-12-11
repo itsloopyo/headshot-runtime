@@ -1163,18 +1163,18 @@ pub unsafe extern "C" fn headshot_session_set_fov(session: *mut Session, fov_deg
 }
 
 /// # Safety
-/// `session` as headshot_session_free's; `filter` a NUL-terminated string, `after_hold_filter` NULL or one.
+/// `session` as headshot_session_free's; `filter` a NUL-terminated string, `after_headlock_filter` NULL or one.
 #[no_mangle]
-pub unsafe extern "C" fn headshot_session_set_smoothing(session: *mut Session, filter: *const c_char, amount: f64, hold_moves: f64, after_hold: f64, after_hold_filter: *const c_char) -> i32 {
+pub unsafe extern "C" fn headshot_session_set_smoothing(session: *mut Session, filter: *const c_char, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: *const c_char) -> i32 {
     call(|| {
         let session = live(session)?;
         let filter = text(filter, "the filter")?.to_string();
-        let after_hold_filter = if after_hold_filter.is_null() { None } else { Some(text(after_hold_filter, "the filter after Hold")?.to_string()) };
+        let after_headlock_filter = if after_headlock_filter.is_null() { None } else { Some(text(after_headlock_filter, "the filter after Headlock")?.to_string()) };
         let arg = |why: String| Fail(ERR_ARGUMENT, why);
         Engine::from_name(&filter).map_err(arg)?;
-        Engine::after_hold_from_name(after_hold_filter.as_deref()).map_err(arg)?;
-        check_smoothing(amount, hold_moves, after_hold).map_err(arg)?;
-        session.host.send(Command::Smoothing { filter, amount, hold_moves, after_hold, after_hold_filter });
+        Engine::after_headlock_from_name(after_headlock_filter.as_deref()).map_err(arg)?;
+        check_smoothing(amount, headlock_moves, after_headlock).map_err(arg)?;
+        session.host.send(Command::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter });
         Ok(OK)
     })
 }

@@ -50,18 +50,28 @@ export type PoseReads = 'one' | 'four' | 'spread' | 'all';
 export type CpuSimd = 'relaxed' | 'plain';
 
 export interface Smoothing {
-  /** No filter runs twice. "steady" averages a still head's noise out, judging motion from the picture; "hold"
+  /** No filter runs twice. "steady" averages a still head's noise out, judging motion from the picture; "headlock"
    *  runs on steady's output and holds a still head still; "accela" and "one-euro" run on the pose
    *  as read, as they were tuned; "off" is the pose as read. The ARKit tracker refuses "steady": it gives no picture. */
-  filter: 'off' | 'accela' | 'one-euro' | 'steady' | 'hold';
-  /** For "hold", "accela" and "one-euro": 0 lightest to 1 heaviest. "steady" has no amount. */
+  filter: 'off' | 'accela' | 'one-euro' | 'steady' | 'headlock';
+  /** For "headlock", "accela" and "one-euro": 0 lightest to 1 heaviest. "steady" has no amount. */
   amount: number;
-  /** For "hold": how firmly an axis the head is not moving is held while it moves another, 0 to 1. */
+  /** For "headlock": how firmly an axis the head is not moving is held while it moves another, 0 to 1. */
+  headlockMoves: number;
+  /** For "headlock": the amount of the filter run on what Headlock gives, 0 to 1, 0 for none.
+   *  Headlock follows a moving head as the camera reads it, noise and all; this smooths that. */
+  afterHeadlock: number;
+  /** For "headlock": the filter run after it, "accela" (unset) or "one-euro". */
+  afterHeadlockFilter?: 'one-euro' | 'accela';
+}
+
+/** A {@link Smoothing} by the names it had when Headlock was called Hold.
+ *  @deprecated Use Smoothing. */
+export interface HoldSmoothing {
+  filter: 'off' | 'accela' | 'one-euro' | 'steady' | 'hold';
+  amount: number;
   holdMoves: number;
-  /** For "hold": the amount of the filter run on what hold gives, 0 to 1, 0 for none.
-   *  Hold follows a moving head as the camera reads it, noise and all; this smooths that. */
   afterHold: number;
-  /** For "hold": the filter run after it, "accela" (unset) or "one-euro". */
   afterHoldFilter?: 'one-euro' | 'accela';
 }
 

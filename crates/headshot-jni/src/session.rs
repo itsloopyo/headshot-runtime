@@ -10,7 +10,7 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::Mutex;
 use std::thread::JoinHandle;
 
-use headshot::hold::Signals;
+use headshot::headlock::Signals;
 use headshot::nets;
 use headshot::output::Output;
 use headshot::pose::Pose;
@@ -29,7 +29,7 @@ pub enum Read {
     /// Read, and no head was tracked on it.
     NoPose,
     /// Read, with the head as the tracker gives it: not yet anchored at the eyes, centred or smoothed
-    /// by [`Session::smooth`]. Under Steady and Hold the tracker has put it through crate::steady.
+    /// by [`Session::smooth`]. Under Steady and Headlock the tracker has put it through crate::steady.
     Pose(Pose),
 }
 
@@ -61,7 +61,7 @@ const KEPT_SIGNALS: usize = 8;
 struct Smoothing {
     output: Output,
     /// What the tracker saw of the face's motion on the last frames that gave a pose, by their
-    /// capture times, for Hold.
+    /// capture times, for Headlock.
     signals: VecDeque<(i64, Signals)>,
 }
 
@@ -165,15 +165,15 @@ impl Session {
         self.smoothing.lock().expect("the smoothing").output.restart_filters();
     }
 
-    /// The smoothing by the names [`Engine::from_name`] and [`Engine::after_hold_from_name`]
+    /// The smoothing by the names [`Engine::from_name`] and [`Engine::after_headlock_from_name`]
     /// take, and its knobs as [`Output::set_knobs`] takes them.
-    pub fn set_smoothing(&self, engine: &str, after_hold_engine: &str, knob: f64, moves: f64, after_hold: f64) -> Result<(), String> {
+    pub fn set_smoothing(&self, engine: &str, after_headlock_engine: &str, knob: f64, moves: f64, after_headlock: f64) -> Result<(), String> {
         let engine = Engine::from_name(engine)?;
-        let after_engine = Engine::after_hold_from_name(Some(after_hold_engine))?;
+        let after_engine = Engine::after_headlock_from_name(Some(after_headlock_engine))?;
         non_negative("the knob", knob)?;
         non_negative("moves", moves)?;
-        non_negative("after hold", after_hold)?;
-        self.smoothing.lock().expect("the smoothing").output.set_smoothing(engine, after_engine, knob, moves, after_hold)
+        non_negative("after Headlock", after_headlock)?;
+        self.smoothing.lock().expect("the smoothing").output.set_smoothing(engine, after_engine, knob, moves, after_headlock)
     }
 
     /// Accela's and One Euro's parameters one by one, after [`Session::set_smoothing`], as
@@ -196,7 +196,7 @@ impl Session {
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => return Err(r.lane_ended()),
         }
-        r.tracker.set_registering(engine == Engine::Hold);
+        r.tracker.set_registering(engine == Engine::Headlock);
         r.tracker.set_steadying(engine.steadies());
         if !r.tracker.admit(&Frame { luma, width, height, capture_ns }).map_err(|e| e.to_string())? {
             return Ok(Read::Shed);

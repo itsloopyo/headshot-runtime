@@ -328,10 +328,10 @@ namespace Itsloopyo.Headshot
 
         public void SetFov(double fovDeg) => Check(Native.headshot_session_set_fov(Handle, fovDeg));
 
-        /// <summary>The smoothing: <paramref name="filter"/> "off", "accela", "one-euro", "steady" or "hold";
-        /// the amounts from 0 to 1; <paramref name="afterHoldFilter"/> "one-euro", "accela" or null.</summary>
-        public void SetSmoothing(string filter, double amount, double holdMoves = 0.25, double afterHold = 0.35, string afterHoldFilter = null) =>
-            Check(Native.headshot_session_set_smoothing(Handle, Native.Utf8(filter), amount, holdMoves, afterHold, Native.Utf8(afterHoldFilter)));
+        /// <summary>The smoothing: <paramref name="filter"/> "off", "accela", "one-euro", "steady" or "headlock";
+        /// the amounts from 0 to 1; <paramref name="afterHeadlockFilter"/> "one-euro", "accela" or null.</summary>
+        public void SetSmoothing(string filter, double amount, double headlockMoves = 0.25, double afterHeadlock = 0.35, string afterHeadlockFilter = null) =>
+            Check(Native.headshot_session_set_smoothing(Handle, Native.Utf8(filter), amount, headlockMoves, afterHeadlock, Native.Utf8(afterHeadlockFilter)));
 
         public void SetCentre(string kept) => Check(Native.headshot_session_set_centre(Handle, Native.Utf8(kept)));
 

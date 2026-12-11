@@ -6,7 +6,7 @@
 // camera and reads the head on native threads, so nothing the page draws or computes holds it
 // up; the page is sent each pose, and draws between them as it does in the browser.
 
-import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS, describe } from './checks.js';
+import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS, describe, namedSmoothing } from './checks.js';
 import { type FrameReport, PoseFeed } from './feed.js';
 import type { HeadTracker, PreparedHeadTracker, PrepareOptions, StartOptions } from './index.js';
 import type { Camera, CameraTiltReport, PoseNet, PoseReads } from './types.js';
@@ -101,7 +101,7 @@ export async function prepareNative(host: NativeHost, options: PrepareOptions): 
   if (!prepared.ready) await prepared.reply(READY_MS, 'load its nets', (m) => (m.type === 'ready' ? true : undefined));
   try {
     if (options.fovDeg !== undefined) prepared.send({ type: 'fov', fovDeg: options.fovDeg });
-    if (options.smoothing) prepared.send({ type: 'smoothing', ...options.smoothing });
+    if (options.smoothing) prepared.send({ type: 'smoothing', ...namedSmoothing(options.smoothing) });
     if (options.poseReads !== undefined) prepared.setPoseReads(options.poseReads);
   } catch (e) {
     // (A host that throws, such as the ARKit host refusing a smoothing, would otherwise leave its tracker open.)
@@ -366,7 +366,8 @@ export class PreparedNative implements PreparedHeadTracker {
         this.send({ type: 'fov', fovDeg });
         feed.restart();
       },
-      setSmoothing: (smoothing) => {
+      setSmoothing: (asked) => {
+        const smoothing = namedSmoothing(asked);
         checkSmoothing(smoothing);
         if (!feed.stopped) this.send({ type: 'smoothing', ...smoothing });
       },

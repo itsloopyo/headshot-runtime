@@ -9,7 +9,7 @@ use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
-use headshot::hold::Signals;
+use headshot::headlock::Signals;
 use headshot::nets::{Error, Landmarks, LocalizerNets, PoseNets, PoseRead, LANDMARKS};
 use headshot::output::Output;
 use headshot::pose::Pose;
@@ -114,8 +114,8 @@ fn with_steadying_on_a_still_head_s_noise_is_averaged_out() {
 }
 
 #[test]
-fn steady_and_hold_steady_the_pose_and_the_rest_take_it_as_read() {
-    for (engine, steadies) in [(Engine::Off, false), (Engine::Accela, false), (Engine::OneEuro, false), (Engine::Steady, true), (Engine::Hold, true)] {
+fn steady_and_headlock_steady_the_pose_and_the_rest_take_it_as_read() {
+    for (engine, steadies) in [(Engine::Off, false), (Engine::Accela, false), (Engine::OneEuro, false), (Engine::Steady, true), (Engine::Headlock, true)] {
         assert_eq!(engine.steadies(), steadies, "{engine:?}");
     }
 }

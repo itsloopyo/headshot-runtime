@@ -89,11 +89,11 @@
   </div>
   <div id="smoothing" class="settings">
     <label>Reads a frame <select id="pose-reads"><option value="four">4</option><option value="spread">6</option><option value="all">19</option></select></label>
-    <label>Smoothing <select id="filter"><option value="hold">Hold</option><option value="one-euro">One Euro</option><option value="accela">Accela</option><option value="steady">Steady</option><option value="off">Off</option></select></label>
+    <label>Smoothing <select id="filter"><option value="headlock">Headlock</option><option value="one-euro">One Euro</option><option value="accela">Accela</option><option value="steady">Steady</option><option value="off">Off</option></select></label>
     <label id="amount-row">Amount <input id="amount" type="range" min="0" max="100" step="1"><output for="amount"></output></label>
-    <label class="hold-only">Move smoothing <input id="hold-moves" type="range" min="0" max="100" step="1"><output for="hold-moves"></output></label>
-    <label class="hold-only">After Hold <select id="after-filter"><option value="one-euro">One Euro</option><option value="accela">Accela</option></select></label>
-    <label class="hold-only">Amount after Hold <input id="after-hold" type="range" min="0" max="100" step="1"><output for="after-hold"></output></label>
+    <label class="headlock-only">Move smoothing <input id="headlock-moves" type="range" min="0" max="100" step="1"><output for="headlock-moves"></output></label>
+    <label class="headlock-only">After Headlock <select id="after-filter"><option value="one-euro">One Euro</option><option value="accela">Accela</option></select></label>
+    <label class="headlock-only">Amount after Headlock <input id="after-headlock" type="range" min="0" max="100" step="1"><output for="after-headlock"></output></label>
     <button id="smoothing-defaults" type="button">Defaults</button>
   </div>
   <p class="credit">Head tracking by Headshot, <a href="https://github.com/itsloopyo/headshot-runtime" target="_blank" rel="noopener">https://github.com/itsloopyo/headshot-runtime</a><br><a href="../dist/LICENSE" target="_blank" rel="noopener">Code licence</a> <a href="../dist/assets/models/headshot/LICENSE" target="_blank" rel="noopener">Model licence</a> <a href="../dist/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Third-party notices</a></p>

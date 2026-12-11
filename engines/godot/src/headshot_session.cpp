@@ -247,10 +247,10 @@ int HeadshotSession::set_fov(double fov_deg) {
     return open_now() ? done(api->session_set_fov(session, fov_deg)) : NOT_OPEN;
 }
 
-int HeadshotSession::set_smoothing(const String &filter, double amount, double hold_moves, double after_hold, const String &after_hold_filter) {
+int HeadshotSession::set_smoothing(const String &filter, double amount, double headlock_moves, double after_headlock, const String &after_headlock_filter) {
     if (!open_now()) return NOT_OPEN;
-    std::string f = utf8(filter), after = utf8(after_hold_filter);
-    return done(api->session_set_smoothing(session, f.c_str(), amount, hold_moves, after_hold, after.empty() ? nullptr : after.c_str()));
+    std::string f = utf8(filter), after = utf8(after_headlock_filter);
+    return done(api->session_set_smoothing(session, f.c_str(), amount, headlock_moves, after_headlock, after.empty() ? nullptr : after.c_str()));
 }
 
 int HeadshotSession::set_opentrack_port(int64_t port) {
@@ -313,8 +313,8 @@ void HeadshotSession::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_opentrack_port", "port"), &HeadshotSession::set_opentrack_port);
     ClassDB::bind_method(D_METHOD("set_opentrack_local_only", "local_only"), &HeadshotSession::set_opentrack_local_only);
     ClassDB::bind_method(D_METHOD("source"), &HeadshotSession::source);
-    // (The runtime's own hold_moves and after_hold, WEBCAM_SMOOTHING in crates/headshot/src/output.rs.)
-    ClassDB::bind_method(D_METHOD("set_smoothing", "filter", "amount", "hold_moves", "after_hold", "after_hold_filter"), &HeadshotSession::set_smoothing, DEFVAL(0.25), DEFVAL(0.35), DEFVAL(String()));
+    // (The runtime's own headlock_moves and after_headlock, WEBCAM_SMOOTHING in crates/headshot/src/output.rs.)
+    ClassDB::bind_method(D_METHOD("set_smoothing", "filter", "amount", "headlock_moves", "after_headlock", "after_headlock_filter"), &HeadshotSession::set_smoothing, DEFVAL(0.25), DEFVAL(0.35), DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("set_centre", "kept"), &HeadshotSession::set_centre);
     ClassDB::bind_method(D_METHOD("kept"), &HeadshotSession::kept);
 

@@ -18,7 +18,12 @@ pub mod give_way;
 pub mod guided;
 pub mod handheld;
 pub mod headphones;
-pub mod hold;
+pub mod headlock;
+/// The old names of [`headlock`]'s.
+#[deprecated(note = "use headlock")]
+pub mod hold {
+    pub use crate::headlock::{Headlock as Hold, HeadlockParams as HoldParams, Signals};
+}
 pub mod jump_gate;
 pub mod kept;
 pub mod keyed_depth;

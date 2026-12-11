@@ -21,7 +21,7 @@ const RELEASE_MS = 200;
 /** Two poses further apart than this say nothing of the head's speed (a dropped run of frames). */
 const SPEED_GAP_MS = 250;
 /** How quickly the view eases toward the pose carried on (per second). Chosen with PREDICT_MS and
- *  DEFAULT_SMOOTHING (One Euro after Hold at the time):
+ *  DEFAULT_SMOOTHING (One Euro after Headlock at the time):
  *  on four recordings at 15 Hz that the choice was not made on, they drew a
  *  turn 5 to 26 ms sooner, and 13 to 28% less of its shake, than 15, 66 ms and the smoothing before. */
 const EASE_PER_S = 12;

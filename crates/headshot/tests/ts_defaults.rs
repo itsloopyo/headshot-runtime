@@ -25,9 +25,24 @@ fn the_package_s_default_smoothing_is_the_runtime_s() {
     let w = WEBCAM_SMOOTHING;
     assert_eq!(Engine::from_name(default_of("filter")), Ok(w.engine));
     assert_eq!(default_of("amount").parse::<f64>().unwrap(), w.knob);
-    assert_eq!(default_of("holdMoves").parse::<f64>().unwrap(), w.moves);
-    assert_eq!(default_of("afterHold").parse::<f64>().unwrap(), w.after_hold);
-    assert_eq!(Engine::after_hold_from_name(Some(default_of("afterHoldFilter"))), Ok(w.after_engine));
+    assert_eq!(default_of("headlockMoves").parse::<f64>().unwrap(), w.moves);
+    assert_eq!(default_of("afterHeadlock").parse::<f64>().unwrap(), w.after_headlock);
+    assert_eq!(Engine::after_headlock_from_name(Some(default_of("afterHeadlockFilter"))), Ok(w.after_engine));
+}
+
+#[test]
+fn the_package_s_filter_labels_are_the_runtime_s() {
+    let checks = include_str!("../../../packages/headshot/src/checks.ts");
+    for (name, shown) in [("headlock", "headlock"), ("one-euro", "'one-euro'"), ("accela", "accela"), ("steady", "steady"), ("off", "off")] {
+        let label = Engine::from_name(name).unwrap().label();
+        assert!(checks.contains(&format!("{shown}: '{label}'")), "{name} is {label}");
+    }
+}
+
+#[test]
+fn headlock_goes_by_its_old_name_too() {
+    assert_eq!(Engine::from_name("hold"), Ok(Engine::Headlock));
+    assert_eq!(serde_json::from_str::<Engine>("\"hold\"").unwrap(), Engine::Headlock);
 }
 
 /// What follows `<declaration> = ` in `source`, to the `;`.

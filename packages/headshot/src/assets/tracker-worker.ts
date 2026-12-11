@@ -130,7 +130,7 @@ const CAUGHT_UP_OVER = 0.95;
 /** The camera's tilt, from the first frame read (the tracker is made by then). */
 let tilt: TiltWatch | undefined;
 
-const applySmoothing = (s: Smoothing) => tracker!.setSmoothing(s.filter, s.amount, s.holdMoves, s.afterHold, s.afterHoldFilter);
+const applySmoothing = (s: Smoothing) => tracker!.setSmoothing(s.filter, s.amount, s.headlockMoves, s.afterHeadlock, s.afterHeadlockFilter);
 
 async function start(m: Extract<ToTracker, { type: 'init' }>) {
   const onCpu = m.backend !== 'webgpu';

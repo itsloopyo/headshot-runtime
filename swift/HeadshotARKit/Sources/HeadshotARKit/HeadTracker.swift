@@ -24,7 +24,13 @@ public final class HeadTracker {
     public enum Engine: Int32 {
         case accela = 1
         case oneEuro = 2
-        case hold = 3
+        case headlock = 3
+
+        @available(*, deprecated, renamed: "headlock")
+        public static let hold = Engine.headlock
+
+        /// The name to show the user.
+        public var label: String { String(cString: headshot_engine_label(rawValue)) }
     }
 
     /// Why a recenter was asked for.
@@ -79,7 +85,7 @@ public final class HeadTracker {
         return filters
     }
 
-    /// `smoothing` is from 0, none at all, to 1, the heaviest, and finite. Hold's other settings
+    /// `smoothing` is from 0, none at all, to 1, the heaviest, and finite. Headlock's other settings
     /// are the runtime's.
     public init(engine: Engine = Engine(rawValue: HeadTracker.defaultSmoothing.engine)!, smoothing: Double = HeadTracker.defaultSmoothing.knob) {
         precondition(smoothing.isFinite, "the smoothing is a finite number, not \(smoothing)")
@@ -90,7 +96,7 @@ public final class HeadTracker {
         headshot_arkit_free(handle)
     }
 
-    /// Hold's other settings go back to the runtime's.
+    /// Headlock's other settings go back to the runtime's.
     public func setSmoothing(engine: Engine, smoothing: Double) {
         let set = headshot_arkit_set_smoothing(handle, engine.rawValue, smoothing)
         precondition(set)

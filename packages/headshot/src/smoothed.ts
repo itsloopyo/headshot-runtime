@@ -3,15 +3,15 @@
 
 // The tracker's smoothing in the page, for a native tracker that sends its poses as it reads them:
 // ARKit's on iOS (src/arkit.ts), which has none of the Headshot tracker's own. The poses go
-// through the same filters the page's tracker and the native one run (Hold, then One Euro or
+// through the same filters the page's tracker and the native one run (Headlock, then One Euro or
 // Accela: headshot-wasm's PoseFilter), with still told from moving by the pose's own speed, since
 // ARKit gives no picture to tell it by.
 
 import type { NativeHost } from './native.js';
-import type { HeadPose } from './types.js';
+import { namedSmoothing } from './checks.js';
+import type { HeadPose, Smoothing } from './types.js';
 import type { PoseFilter } from './assets/headshot_wasm.js';
 
-type Smoothing = { filter: string; amount: number; holdMoves: number; afterHold: number; afterHoldFilter?: string };
 
 /** `host`, with its poses smoothed in the page. */
 export function smoothedHost(host: NativeHost): NativeHost {
@@ -21,7 +21,7 @@ export function smoothedHost(host: NativeHost): NativeHost {
   let asked: Smoothing | null = null;
   /** As asked. (Until a smoothing is asked for, the filter's own default: the core's output::WEBCAM_SMOOTHING, as
    *  DEFAULT_SMOOTHING is; a host keeps none of its own.) */
-  const set = (f: PoseFilter, s: Smoothing) => f.setSmoothing(s.filter, s.amount, s.holdMoves, s.afterHold, s.afterHoldFilter);
+  const set = (f: PoseFilter, s: Smoothing) => f.setSmoothing(s.filter, s.amount, s.headlockMoves, s.afterHeadlock, s.afterHeadlockFilter);
   /** Counts the opens, so that the lines of a tracker opened before are not passed to the next's listener. */
   let opened = 0;
 
@@ -74,7 +74,7 @@ export function smoothedHost(host: NativeHost): NativeHost {
           // (Not JSON: the tracker says so.)
         }
         if (m?.type === 'smoothing') {
-          const s = { filter: m.filter, amount: m.amount, holdMoves: m.holdMoves, afterHold: m.afterHold, afterHoldFilter: m.afterHoldFilter };
+          const s = namedSmoothing(m);
           // (A smoothing the filter refuses is thrown to the caller, and not kept for a filter made later.)
           if (filter) set(filter, s);
           asked = s;

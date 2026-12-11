@@ -172,11 +172,11 @@ pub extern "system" fn Java_com_itsloopyo_headshot_HeadshotNative_restartSmoothi
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_itsloopyo_headshot_HeadshotNative_setSmoothing(mut env: JNIEnv, _: JClass, handle: jlong, engine: JString, after_hold_engine: JString, knob: jdouble, moves: jdouble, after_hold: jdouble) {
+pub extern "system" fn Java_com_itsloopyo_headshot_HeadshotNative_setSmoothing(mut env: JNIEnv, _: JClass, handle: jlong, engine: JString, after_headlock_engine: JString, knob: jdouble, moves: jdouble, after_headlock: jdouble) {
     guarded(&mut env, ARGUMENT, (), |env| {
-        let (engine, after) = (string(env, &engine)?, string(env, &after_hold_engine)?);
+        let (engine, after) = (string(env, &engine)?, string(env, &after_headlock_engine)?);
         // SAFETY: a live handle.
-        unsafe { session(handle) }.set_smoothing(&engine, &after, knob, moves, after_hold)
+        unsafe { session(handle) }.set_smoothing(&engine, &after, knob, moves, after_headlock)
     })
 }
 

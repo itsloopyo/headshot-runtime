@@ -15,10 +15,10 @@ let files = Files { onnxruntime: "onnxruntime.dll".into(), models: "models".into
 let mut tracker = Tracker::new(FrameNets::load(&files)?, now_ns, DEFAULT_FOV_DEG);
 let mut lane = Lane::new(LaneNets::load(&files)?, now_ns);
 let mut output = Output::webcam_default();
-// Steady runs inside the tracker, which reads the picture; hold also registers the face
+// Steady runs inside the tracker, which reads the picture; Headlock also registers the face
 // between frames. Set both again whenever the engine changes.
 tracker.set_steadying(output.engine().steadies());
-tracker.set_registering(output.engine() == Engine::Hold);
+tracker.set_registering(output.engine() == Engine::Headlock);
 
 for (luma, width, height, capture_ns) in frames {
     if !tracker.admit(&Frame { luma: &luma, width, height, capture_ns })? {

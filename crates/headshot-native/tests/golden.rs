@@ -79,7 +79,7 @@ fn the_tracker_writes_what_it_wrote_before() {
         match line["type"].as_str().unwrap() {
             "ready" => {
                 // (Smoothing off: the filters run on the clock, so their poses hang on when each frame happened to be read.)
-                send(json!({ "type": "smoothing", "filter": "off", "amount": 0, "holdMoves": 0, "afterHold": 0 }));
+                send(json!({ "type": "smoothing", "filter": "off", "amount": 0, "headlockMoves": 0, "afterHeadlock": 0 }));
                 send(json!({ "type": "start", "cameraId": null }));
             }
             "frame" => {

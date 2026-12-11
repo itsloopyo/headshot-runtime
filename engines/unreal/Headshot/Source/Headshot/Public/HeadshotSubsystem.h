@@ -71,7 +71,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Headshot")
 	void SetCentre(const FString& Kept);
 
-	// The smoothing: "off", "accela", "one-euro", "steady" or "hold", amount from 0 to 1.
+	// The smoothing: "off", "accela", "one-euro", "steady" or "headlock", amount from 0 to 1.
 	UFUNCTION(BlueprintCallable, Category = "Headshot")
 	void SetSmoothing(const FString& Filter, float Amount);
 

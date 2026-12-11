@@ -386,39 +386,63 @@ pub enum Engine {
     /// [`crate::steady`] alone, which reads whether the head is moving from the picture and so
     /// runs in the Headshot tracker ([`crate::tracker::Tracker::set_steadying`]) rather than here.
     Steady,
-    /// [`crate::steady`], then [`crate::hold`], which reads the face's motion from the Headshot
+    /// [`crate::steady`], then [`crate::headlock`], which reads the face's motion from the Headshot
     /// tracker and so runs in the webcam session rather than here.
-    Hold,
+    #[serde(alias = "hold")]
+    Headlock,
 }
 
 impl Engine {
-    /// The filter a host names: "off", "accela", "one-euro", "steady" or "hold".
+    /// The old name of [`Engine::Headlock`].
+    #[deprecated(note = "use Engine::Headlock")]
+    #[allow(non_upper_case_globals)]
+    pub const Hold: Engine = Engine::Headlock;
+
+    /// The name an app shows its user.
+    pub fn label(self) -> &'static str {
+        match self {
+            Engine::Off => "Off",
+            Engine::Accela => "Accela",
+            Engine::OneEuro => "One Euro",
+            Engine::Steady => "Steady",
+            Engine::Headlock => "Headlock",
+        }
+    }
+
+    /// The filter a host names: "off", "accela", "one-euro", "steady" or "headlock".
     pub fn from_name(name: &str) -> Result<Engine, String> {
         match name {
             "off" => Ok(Engine::Off),
             "accela" => Ok(Engine::Accela),
             "one-euro" => Ok(Engine::OneEuro),
             "steady" => Ok(Engine::Steady),
-            "hold" => Ok(Engine::Hold),
-            other => Err(format!("no smoothing called {other:?}: it is \"off\", \"accela\", \"one-euro\", \"steady\" or \"hold\"")),
+            // ("hold" is its old name, which an app's kept settings may still give.)
+            "headlock" | "hold" => Ok(Engine::Headlock),
+            other => Err(format!("no smoothing called {other:?}: it is \"off\", \"accela\", \"one-euro\", \"steady\" or \"headlock\"")),
         }
     }
 
     /// Whether the Headshot tracker's pose goes through [`crate::steady`] for this engine.
     /// Accela and One Euro were tuned on the pose as read, and Off is the pose as read.
     pub fn steadies(self) -> bool {
-        matches!(self, Engine::Steady | Engine::Hold)
+        matches!(self, Engine::Steady | Engine::Headlock)
     }
 
-    /// The filter after Hold a host names: "one-euro" or "accela", or with none named the
+    /// The filter after Headlock a host names: "one-euro" or "accela", or with none named the
     /// default's ([`crate::output::WEBCAM_SMOOTHING`]).
-    pub fn after_hold_from_name(name: Option<&str>) -> Result<Engine, String> {
+    pub fn after_headlock_from_name(name: Option<&str>) -> Result<Engine, String> {
         match name {
             None => Ok(crate::output::WEBCAM_SMOOTHING.after_engine),
             Some("one-euro") => Ok(Engine::OneEuro),
             Some("accela") => Ok(Engine::Accela),
-            Some(other) => Err(format!("no filter after Hold called {other:?}: it is \"one-euro\" or \"accela\"")),
+            Some(other) => Err(format!("no filter after Headlock called {other:?}: it is \"one-euro\" or \"accela\"")),
         }
+    }
+
+    /// The old name of [`Engine::after_headlock_from_name`].
+    #[deprecated(note = "use after_headlock_from_name")]
+    pub fn after_hold_from_name(name: Option<&str>) -> Result<Engine, String> {
+        Engine::after_headlock_from_name(name)
     }
 }
 
@@ -566,7 +590,7 @@ impl Smoother {
                 self.last_time = time;
                 self.one_euro.filter(d, dt)
             }
-            Engine::Steady | Engine::Hold => unreachable!("{engine:?} runs in the webcam session, which has the tracker's signals"),
+            Engine::Steady | Engine::Headlock => unreachable!("{engine:?} runs in the webcam session, which has the tracker's signals"),
         }
     }
 
@@ -585,7 +609,7 @@ impl Smoother {
         match engine {
             Engine::Accela => self.accela.close(target, share, band_deg, band_cm),
             Engine::OneEuro => self.one_euro.close(target, share, band_deg, band_cm),
-            Engine::Off | Engine::Steady | Engine::Hold => unreachable!("{engine:?} keeps no pose to move"),
+            Engine::Off | Engine::Steady | Engine::Headlock => unreachable!("{engine:?} keeps no pose to move"),
         }
     }
 }

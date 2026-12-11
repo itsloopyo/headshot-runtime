@@ -305,7 +305,7 @@ func set_centre(kept: String) -> void:
 		_ask(_session.set_centre(kept), false)
 
 
-## The smoothing: [param filter] "off", "accela", "one-euro", "steady" or "hold", [param amount] from 0 to 1.
+## The smoothing: [param filter] "off", "accela", "one-euro", "steady" or "headlock", [param amount] from 0 to 1.
 func set_smoothing(filter: String, amount: float) -> void:
 	if _session:
 		_ask(_session.set_smoothing(filter, amount), false)

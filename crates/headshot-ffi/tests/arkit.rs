@@ -151,7 +151,7 @@ fn filters_set_by_hand_are_the_ones_run() {
                 one_euro_lead_ms: 0.0,
             };
             assert!(headshot_arkit_set_filters(handle, HEADSHOT_ENGINE_ACCELA, 0.33, &filters));
-            assert!(!headshot_arkit_set_filters(handle, HEADSHOT_ENGINE_HOLD, 0.33, &filters), "hold takes no filter numbers");
+            assert!(!headshot_arkit_set_filters(handle, HEADSHOT_ENGINE_HEADLOCK, 0.33, &filters), "headlock takes no filter numbers");
             assert!(!headshot_arkit_set_filters(handle, 0, 0.33, &filters));
             frame(handle, [0.0, 0.0, 0.4], 0);
             frame(handle, [0.0, 0.0, 0.4], 1);
@@ -188,7 +188,7 @@ fn the_header_declares_what_the_library_gives() {
         assert!(header.contains(&format!("{name}(")), "headshot.h does not declare {name}");
         functions += 1;
     }
-    assert_eq!(functions, 34);
+    assert_eq!(functions, 35);
     for line in source.lines().filter(|l| l.starts_with("pub const HEADSHOT_")) {
         let (name, value) = line.trim_start_matches("pub const ").trim_end_matches(';').split_once(": i32 = ").unwrap();
         assert!(header.contains(&format!("#define {name} {value}\n")), "headshot.h does not define {name} as {value}");
@@ -262,7 +262,7 @@ fn a_knob_that_is_not_finite_is_refused() {
 }
 
 fn default_smoothing() -> HeadshotSmoothing {
-    let mut s = HeadshotSmoothing { engine: 0, knob: -1.0, moves: -1.0, after_engine: 0, after_hold: -1.0 };
+    let mut s = HeadshotSmoothing { engine: 0, knob: -1.0, moves: -1.0, after_engine: 0, after_headlock: -1.0 };
     unsafe { headshot_default_smoothing(&mut s) };
     s
 }
@@ -273,9 +273,9 @@ fn the_default_smoothing_is_the_runtime_s() {
     let after_engine = match w.after_engine {
         headshot::smoothing::Engine::Accela => HEADSHOT_ENGINE_ACCELA,
         headshot::smoothing::Engine::OneEuro => HEADSHOT_ENGINE_ONE_EURO,
-        other => panic!("the filter after Hold is Accela or One Euro, not {other:?}"),
+        other => panic!("the filter after Headlock is Accela or One Euro, not {other:?}"),
     };
-    assert_eq!(default_smoothing(), HeadshotSmoothing { engine: HEADSHOT_ENGINE_HOLD, knob: w.knob, moves: w.moves, after_engine, after_hold: w.after_hold });
+    assert_eq!(default_smoothing(), HeadshotSmoothing { engine: HEADSHOT_ENGINE_HEADLOCK, knob: w.knob, moves: w.moves, after_engine, after_headlock: w.after_headlock });
 }
 
 /// A face that turns, stops and sits with a little noise on it, for 3 s, through `handle`.
@@ -302,7 +302,7 @@ fn nothing_asked_and_the_default_smoothing_asked_smooth_alike() {
         // (A new engine starts its filters again, as a new handle's do.)
         assert_eq!(untouched, turn_and_stop(set));
         let after_one_euro = headshot_arkit_new(HEADSHOT_ENGINE_ONE_EURO, 0.9);
-        assert!(headshot_arkit_set_smoothing(after_one_euro, HEADSHOT_ENGINE_HOLD, d.knob));
+        assert!(headshot_arkit_set_smoothing(after_one_euro, HEADSHOT_ENGINE_HEADLOCK, d.knob));
         assert_eq!(untouched, turn_and_stop(after_one_euro));
     }
 }
@@ -314,11 +314,11 @@ fn smoothing_settings_out_of_range_are_refused() {
         let handle = headshot_arkit_new(d.engine, d.knob);
         for bad in [
             HeadshotSmoothing { engine: 9, ..d },
-            HeadshotSmoothing { after_engine: HEADSHOT_ENGINE_HOLD, ..d },
+            HeadshotSmoothing { after_engine: HEADSHOT_ENGINE_HEADLOCK, ..d },
             HeadshotSmoothing { after_engine: 0, ..d },
             HeadshotSmoothing { knob: 1.5, ..d },
             HeadshotSmoothing { moves: f64::NAN, ..d },
-            HeadshotSmoothing { after_hold: -0.1, ..d },
+            HeadshotSmoothing { after_headlock: -0.1, ..d },
         ] {
             assert!(!headshot_arkit_set_all_smoothing(handle, &bad), "{bad:?}");
         }
@@ -396,4 +396,14 @@ fn a_head_that_is_not_finite_is_handed_back_and_taken_by_nothing() {
         assert!(after.pose.x.abs() < 1e-6 && after.pose.qw.is_finite(), "the filters and the centre never took the NaN: {:?}", after.pose);
         headshot_arkit_free(handle);
     }
+}
+
+#[test]
+fn an_engine_s_label_is_the_runtime_s() {
+    use headshot::smoothing::Engine;
+    for (code, engine) in [(HEADSHOT_ENGINE_ACCELA, Engine::Accela), (HEADSHOT_ENGINE_ONE_EURO, Engine::OneEuro), (HEADSHOT_ENGINE_HEADLOCK, Engine::Headlock)] {
+        let label = unsafe { std::ffi::CStr::from_ptr(headshot_engine_label(code)) };
+        assert_eq!(label.to_str(), Ok(engine.label()));
+    }
+    assert!(headshot_engine_label(0).is_null());
 }

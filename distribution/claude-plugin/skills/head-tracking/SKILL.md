@@ -174,7 +174,7 @@ game uses the runtime's default, and gets any retuned default when it upgrades.
 - **Smoothing.** "How much the view is smoothed. The default keeps the view steady while the head
   is still, and follows a moving head without the lag a fixed filter adds to slow turns." Choose:
   the default; or a "Smoothing" slider in the options menu for the player, from 0 to 1 and starting
-  at 0.5, which sets the `hold` filter's amount.
+  at 0.5, which sets the `headlock` filter's amount.
 - **Field of view.** "The webcam's diagonal field of view, 56 degrees unless set. Changing it means
   centring again." Choose: leave it (the default); or a "Camera field of view" setting in degrees
   for the player.
@@ -193,7 +193,7 @@ Elsewhere each setting is:
 |---|---|---|---|---|---|
 | OpenTrack port, 0 for off | `opentrack_port` | `OpenTrackPort` | `SetOpenTrackPort` | `headshot_session_set_opentrack_port` | none |
 | This computer only | `opentrack_local_only` | `OpenTrackLocalOnly` | `SetOpenTrackLocalOnly` | `headshot_session_set_opentrack_local_only` | none |
-| Smoothing | `set_smoothing("hold", amount)` | `SetSmoothing("hold", amount)` | `SetSmoothing("hold", Amount)` | `headshot_session_set_smoothing` | `setSmoothing({ ...DEFAULT_SMOOTHING, amount })` |
+| Smoothing | `set_smoothing("headlock", amount)` | `SetSmoothing("headlock", amount)` | `SetSmoothing("headlock", Amount)` | `headshot_session_set_smoothing` | `setSmoothing({ ...DEFAULT_SMOOTHING, amount })` |
 | Field of view | `fov_deg` | `FovDeg` | `SetFovDeg` | `headshot_session_set_fov` | `setFov(deg)` |
 | Camera tilt | `camera_tilt` | `cameraTilt` | `bCameraTilt` in the game's config | `camera_tilt` in `headshot_config` | `cameraTilt: false` |
 | Keep the centre | `keep_centre` | `keepCentre` | `bKeepCentre` | in the wiring | in the wiring |

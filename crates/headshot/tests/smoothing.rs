@@ -601,13 +601,13 @@ fn more_smoothing_lowers_one_euro_cutoff_and_raises_accela_gain() {
 
 #[test]
 fn the_smoothing_filters_are_named_as_the_package_names_them() {
-    assert_eq!(Engine::from_name("hold"), Ok(Engine::Hold));
+    assert_eq!(Engine::from_name("headlock"), Ok(Engine::Headlock));
     assert_eq!(Engine::from_name("one-euro"), Ok(Engine::OneEuro));
     assert_eq!(Engine::from_name("accela"), Ok(Engine::Accela));
     assert_eq!(Engine::from_name("off"), Ok(Engine::Off));
     assert!(Engine::from_name("wobble").unwrap_err().contains("wobble"));
-    assert_eq!(Engine::after_hold_from_name(None), Ok(headshot::output::WEBCAM_SMOOTHING.after_engine));
-    assert_eq!(Engine::after_hold_from_name(Some("one-euro")), Ok(Engine::OneEuro));
-    assert_eq!(Engine::after_hold_from_name(Some("accela")), Ok(Engine::Accela));
-    assert!(Engine::after_hold_from_name(Some("hold")).unwrap_err().contains("hold"));
+    assert_eq!(Engine::after_headlock_from_name(None), Ok(headshot::output::WEBCAM_SMOOTHING.after_engine));
+    assert_eq!(Engine::after_headlock_from_name(Some("one-euro")), Ok(Engine::OneEuro));
+    assert_eq!(Engine::after_headlock_from_name(Some("accela")), Ok(Engine::Accela));
+    assert!(Engine::after_headlock_from_name(Some("headlock")).unwrap_err().contains("headlock"));
 }

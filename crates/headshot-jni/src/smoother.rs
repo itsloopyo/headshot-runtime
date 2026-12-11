@@ -168,7 +168,7 @@ mod tests {
         for name in ["off", "accela", "one-euro"] {
             assert!(s.set_engine(name).is_ok(), "{name}");
         }
-        assert!(s.set_engine("hold").is_err());
+        assert!(s.set_engine("headlock").is_err());
         assert!(s.set_engine("steady").is_err());
         assert!(s.set_engine("kalman").is_err());
     }

@@ -9,7 +9,7 @@ import kotlin.concurrent.write
 
 /**
  * Accela and One-Euro (crates/headshot's smoothing) on poses from another tracker, such as
- * MediaPipe's, which has no view of the face for Steady and Hold. [DEFAULT_ENGINE] at
+ * MediaPipe's, which has no view of the face for Steady and Headlock. [DEFAULT_ENGINE] at
  * [DEFAULT_KNOB] until set otherwise. It needs no nets. Close it when done;
  * every call after [close] throws.
  */
@@ -25,7 +25,7 @@ class HeadshotSmoother : AutoCloseable {
     /**
      * [HeadshotTracker.Engine.OFF], [HeadshotTracker.Engine.ACCELA] or
      * [HeadshotTracker.Engine.ONE_EURO]; another engine starts from the next pose. Throws
-     * [IllegalArgumentException] for Steady or Hold.
+     * [IllegalArgumentException] for Steady or Headlock.
      */
     fun setEngine(engine: HeadshotTracker.Engine) = live { HeadshotSmootherNative.setEngine(it, engine.wire) }
 
