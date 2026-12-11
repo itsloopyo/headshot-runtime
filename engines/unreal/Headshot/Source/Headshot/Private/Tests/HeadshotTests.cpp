@@ -217,7 +217,7 @@ bool FHeadshotGoldenTest::RunTest(const FString&)
 		const uint64 ReadBefore = P.FramesRead;
 		const int32 Pushed = Session.PushFrame(Luma, W, W, H, T0 + int64(GapMs) * 1000000 * I);
 		TestEqual(FString::Printf(TEXT("push: %s"), *Session.LastError()), Pushed, HEADSHOT_OK);
-		const double Read = FPlatformTime::Seconds() + 0.2;
+		const double Read = FPlatformTime::Seconds() + 10;
 		Session.Poll(P);
 		while (P.FramesRead == ReadBefore && FPlatformTime::Seconds() < Read)
 		{

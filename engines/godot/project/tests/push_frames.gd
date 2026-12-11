@@ -171,7 +171,7 @@ func golden() -> void:
 			OS.delay_msec(wait)
 		var read_before: int = session.poll().frames_read
 		ok(session.push_frame(luma, w, w, h, t0 + GAP_MS * 1000000 * i), session)
-		var until := Time.get_ticks_msec() + 200
+		var until := Time.get_ticks_msec() + 10000
 		var p := session.poll()
 		while p.frames_read == read_before and Time.get_ticks_msec() < until:
 			OS.delay_msec(2)

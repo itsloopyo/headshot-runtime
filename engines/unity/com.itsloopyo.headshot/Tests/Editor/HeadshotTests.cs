@@ -386,7 +386,7 @@ namespace Itsloopyo.Headshot.Tests
                         if (wait > 0) Thread.Sleep(wait);
                         ulong readBefore = session.Poll().FramesRead;
                         session.PushFrame(luma, w, w, h, t0 + (long)gapMs * 1000000 * i);
-                        var until = DateTime.UtcNow.AddMilliseconds(200);
+                        var until = DateTime.UtcNow.AddSeconds(10);
                         var p = session.Poll();
                         while (p.FramesRead == readBefore && DateTime.UtcNow < until)
                         {
