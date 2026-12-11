@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/headshot", "crates/headshot-engine", "crates/headshot-ffi", "crates/headshot-host", "crates/headshot-jni", "crates/headshot-native", "crates/headshot-ort", "crates/headshot-posenet", "crates/headshot-v4l2", "crates/headshot-wasm"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 authors = ["itsloopyo"]
 license = "MIT"
