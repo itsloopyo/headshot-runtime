@@ -12,7 +12,9 @@ export const HANDHELD = matchMedia('(pointer: coarse)').matches;
 
 export function createRenderer(canvas) {
   // (Asked for here first, as three.js's own error does not say what the page needs.)
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  // (desynchronized: in Chrome on Windows a frame was on a 60 Hz screen 17 ms after it was begun, against 34 or 50 without.
+  // Timed nowhere else, and Chrome says it may tear on ChromeOS, so it is asked for on Windows only.)
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance', desynchronized: /Windows/.test(navigator.userAgent) });
   if (!context) throw new Error('This demo draws with WebGL 2, and the browser gave it none');
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   renderer.shadowMap.enabled = true;

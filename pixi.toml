@@ -29,9 +29,10 @@ build-js = { cmd = "docker compose run --build --rm node sh -c 'corepack enable 
 # (electron-main.test.mjs), each against stand-ins, and the lock-on screen (lock-on.test.mjs). The browser's tracker's reads a frame, against
 # nets that count them (pose-reads.test.mjs), and measures the camera's tilt against a tilt net that plays a camera's
 # part (camera-tilt.test.mjs), and the page's gravity reader (gravity.test.mjs). And the demos: the yard (demo-world.test.mjs),
+# the canvas (demo-canvas.test.mjs),
 # its sights (demo-ads.test.mjs) and tutorial (demo-tutorial.test.mjs), and the mountain drive
 # (demo-driving.test.mjs).
-test-js = { cmd = "docker compose run --build --rm node node --test scripts/native.test.mjs scripts/fill.test.mjs scripts/lock-on.test.mjs scripts/electron-main.test.mjs scripts/pose-reads.test.mjs scripts/camera-tilt.test.mjs scripts/gravity.test.mjs scripts/demo-world.test.mjs scripts/demo-ads.test.mjs scripts/demo-tutorial.test.mjs scripts/demo-driving.test.mjs", depends-on = ["build-js"] }
+test-js = { cmd = "docker compose run --build --rm node node --test scripts/native.test.mjs scripts/fill.test.mjs scripts/lock-on.test.mjs scripts/electron-main.test.mjs scripts/pose-reads.test.mjs scripts/camera-tilt.test.mjs scripts/gravity.test.mjs scripts/demo-world.test.mjs scripts/demo-canvas.test.mjs scripts/demo-ads.test.mjs scripts/demo-tutorial.test.mjs scripts/demo-driving.test.mjs", depends-on = ["build-js"] }
 # The lock-on words each engine plugin carries are what tools/lock_on_words.py writes from the web package's.
 test-words = "docker compose run --build --rm python python -I tools/lock_on_words.py --check"
 package = { depends-on = ["test-rust", "test-js", "test-words"] }

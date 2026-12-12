@@ -72,6 +72,16 @@ function draw() {
 requestAnimationFrame(draw);
 ```
 
+In Chrome on Windows, give a WebGL canvas the `desynchronized: true` context option. On a 60 Hz
+screen a frame of the demo reached the screen 17 ms after it was begun with it, and 34 or 50 ms
+after without it. It was timed nowhere else. Look for flicker or tearing once it is on, and leave it
+out if you see any. three.js does not take the option, so make the context yourself and pass it in:
+
+```js
+const context = canvas.getContext('webgl2', { alpha: false, antialias: true, desynchronized: /Windows/.test(navigator.userAgent) });
+const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
+```
+
 `startHeadTracker` opens the camera and loads the nets at the same time, and resolves once
 both are ready.
 

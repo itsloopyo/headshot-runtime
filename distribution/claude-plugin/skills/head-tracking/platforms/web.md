@@ -113,6 +113,15 @@ between whatever the game turns and the camera, which only the head moves.
   head, draw, and put the saved values back, so the head's offset is never read into the next
   frame.
 
+On Windows, ask for a WebGL canvas's context with `desynchronized: true`. In Chrome there
+with a 60 Hz screen a frame of the demo reached the screen 17 ms after it was begun with it, and 34
+or 50 ms after without. three.js does not take the option: make the context with
+`canvas.getContext('webgl2', { ...its other options, desynchronized: true })` and pass it to
+`WebGLRenderer` as `context`, beside `canvas`. three.js then takes `alpha` from the context, and a
+context's is true unless set, so set `alpha: false` unless the page shows through the canvas. Look
+for tearing or flicker afterwards, and leave the option out if there is any. It was timed nowhere
+else.
+
 The pose is on OpenTrack's axes, relative to the centre, one to one with the head: `x`, `y`,
 `z` in centimetres, positive to the player's left, up, and back from the screen; `yaw`, `pitch`,
 `roll` in degrees, positive turning right, looking up, and tilting the top of the head to its
