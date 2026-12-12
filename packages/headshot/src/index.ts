@@ -184,7 +184,7 @@ export interface HeadTracker {
    * none, and once stopped. The tracker reads a pose a few to 60 times a second; this carries
    * the latest on at the head's speed to the moment drawn, up to 90 ms past its capture, less
    * on an axis that is slowing down, and eases the view toward that
-   * at 12 per second, so a screen drawn faster than the camera does not show each camera frame
+   * at 20 per second, so a screen drawn faster than the camera does not show each camera frame
    * as a step. Call it once for each frame drawn; a second call for
    * the same moment gives the same pose. `recentered` is true on the first pose drawn from a
    * new centre only.

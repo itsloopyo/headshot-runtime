@@ -32,7 +32,7 @@ pub struct Smoothing {
 /// Accela at 0.35 after it. The owner set this for the runtime and every consumer of it. The
 /// numbers are from a sweep, with [`crate::fill`]'s, for the least lag and judder together
 /// with One Euro after Headlock (2026-12-08); Accela took One Euro's place at the same numbers
-/// (2026-12-09).
+/// (2026-12-09), and the fill's easing was set again for it (2026-12-12).
 pub const WEBCAM_SMOOTHING: Smoothing = Smoothing { engine: Engine::Headlock, knob: 0.5, moves: 0.25, after_engine: Engine::Accela, after_headlock: 0.35 };
 
 /// How far the filter after Headlock may be from Headlock's pose on a still head before it is moved

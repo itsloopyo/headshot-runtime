@@ -22,11 +22,12 @@ pub const BRAKE_PER_S: f64 = 20.0;
 pub const RELEASE_MS: f64 = 200.0;
 /// Two poses further apart than this say nothing of the head's speed (a dropped run of frames).
 pub const SPEED_GAP_MS: f64 = 250.0;
-/// How quickly the view eases toward the pose carried on (per second). Chosen with PREDICT_MS and
-/// output::WEBCAM_SMOOTHING (One Euro after Headlock at the time):
-/// on four recordings at 15 Hz that the choice was not made on, they drew
-/// a turn 5 to 26 ms sooner, and 13 to 28% less of its shake, than 15, 66 ms and the smoothing before.
-pub const EASE_PER_S: f64 = 12.0;
+/// How quickly the view eases toward the pose carried on (per second). At 12 the view came to rest 140 ms after a
+/// stop with output::WEBCAM_SMOOTHING, on two recordings at 30 Hz, where a game drawing the same poses through
+/// cameraunlock-core came to rest in 80. At 20 it is 92 ms and a turn is drawn 14 to 22 ms sooner, with about the
+/// game's shake, and a still head's view moves 27% more than at 12 (18% more than the game's). At 15 Hz it shakes
+/// about twice as much as the game, and more than it did at 12.
+pub const EASE_PER_S: f64 = 20.0;
 /// A frame drawn this long after the last is drawn where the head is, not eased toward it.
 pub const EASE_GAP_MS: f64 = 250.0;
 

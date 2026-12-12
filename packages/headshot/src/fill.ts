@@ -20,11 +20,8 @@ const BRAKE_PER_S = 20;
 const RELEASE_MS = 200;
 /** Two poses further apart than this say nothing of the head's speed (a dropped run of frames). */
 const SPEED_GAP_MS = 250;
-/** How quickly the view eases toward the pose carried on (per second). Chosen with PREDICT_MS and
- *  DEFAULT_SMOOTHING (One Euro after Headlock at the time):
- *  on four recordings at 15 Hz that the choice was not made on, they drew a
- *  turn 5 to 26 ms sooner, and 13 to 28% less of its shake, than 15, 66 ms and the smoothing before. */
-const EASE_PER_S = 12;
+/** How quickly the view eases toward the pose carried on (per second). crates/headshot/src/fill.rs says why 20. */
+const EASE_PER_S = 20;
 /** A frame drawn this long after the last is drawn where the head is, not eased toward it. */
 const EASE_GAP_MS = 250;
 
