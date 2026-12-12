@@ -107,3 +107,36 @@ fn the_view_hardly_swings_past_a_stop_seen_late() {
     println!("at rest {rest_ms} ms after the stop, {past:.2} degrees past it");
     assert!(past < 0.5, "the view swung {past} degrees past the stop");
 }
+
+/// Carried on for up to 150 ms and braked at 60 a second, the view swung 2.3 degrees past this stop.
+#[test]
+fn the_view_does_not_swing_far_past_a_stop_seen_100_ms_late() {
+    let (rest_ms, past) = drawn_at_a_stop(150.0, 100);
+    println!("at rest {rest_ms} ms after the stop, {past:.2} degrees past it");
+    assert!(past < 1.5, "the view swung {past} degrees past the stop, more than 1.5");
+}
+
+/// Carried on at the speed between two poses, a turn read at 15 Hz shook with both poses' noise.
+#[test]
+fn a_turn_read_with_noise_at_15_hz_is_drawn_steadily() {
+    let mut seed = 7_u64;
+    let mut noise = || {
+        seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+        (seed as f64 / 2_147_483_648.0 - 0.5) * 0.4
+    };
+    let mut fill = FrameFill::new();
+    let mut drawn = Vec::new();
+    for now in 0..20_000_i64 {
+        if now % 67 == 0 {
+            let p = Pose { x: 0.0, y: 0.0, z: 0.0, yaw: 5.0 * now as f64 / 1000.0 - 50.0 + noise(), pitch: 0.0, roll: 0.0, quat: Quat::IDENTITY, capture_ns: now * 1_000_000 };
+            fill.take(Some(&p), false);
+        }
+        if now % 8 == 0 {
+            drawn.push(fill.at(now * 1_000_000).expect("a head is followed").pose.yaw);
+        }
+    }
+    let steps: Vec<f64> = drawn[200..].windows(2).map(|w| (w[1] - w[0]) / 0.008 - 5.0).collect();
+    let shake = (steps.iter().map(|s| s * s).sum::<f64>() / steps.len() as f64).sqrt();
+    println!("the drawn speed is {shake:.2} degrees a second off a steady turn's");
+    assert!(shake < 2.7, "the drawn speed is {shake} degrees a second off a steady turn's, more than 2.7");
+}

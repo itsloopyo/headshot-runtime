@@ -9,25 +9,24 @@
 use crate::pose::Pose;
 use crate::quat::from_euler_yxz;
 
-/// How far past its capture a pose is carried on at the head's speed. An axis slowing down is
-/// carried on less, or a quick stop is drawn past and swung back.
+/// How far past its capture a pose is carried on at the head's speed. With output::WEBCAM_SMOOTHING as it is, this,
+/// BRAKE_PER_S, RELEASE_MS, SPEED_MS and EASE_PER_S were chosen together from some 30,000 combinations run on webcam
+/// recordings at 15 and 30 Hz (2026-12-12), for the least shake about as quick as easing at 20 had been. At 150 the view
+/// swung 1.3 degrees past a stop in those recordings when poses came 100 ms late, and at 90 it swung 0.5.
 pub const PREDICT_MS: f64 = 90.0;
 /// An axis that slowed by this much between two poses (degrees or centimetres a second) is not
-/// carried on at all, and one that slowed less is in proportion. Carried on all or nothing, a
-/// steady turn's noise switched it with every pose, and the view juddered.
-pub const BRAKE_PER_S: f64 = 20.0;
-/// The time constant over which an axis that slowed is carried on again. With BRAKE_PER_S it took
-/// 25 to 34% off a moving head's shake over 5 Hz across fifteen recordings (15 and 30 Hz) against
-/// all or nothing, with the mean lag within 2 ms and the mean swing past a quick stop no worse than 0.04 degrees.
-pub const RELEASE_MS: f64 = 200.0;
+/// carried on at all, and one that slowed less is in proportion, or a quick stop is drawn past and swung back. Carried
+/// on all or nothing, a steady turn's noise switched it with every pose, and the view juddered.
+pub const BRAKE_PER_S: f64 = 40.0;
+/// The time constant over which an axis that slowed is carried on again.
+pub const RELEASE_MS: f64 = 300.0;
+/// The time constant the speed a pose is carried on at is averaged over. Two poses' difference has the noise of both,
+/// and the further the pose is carried on the more of it is drawn.
+pub const SPEED_MS: f64 = 40.0;
 /// Two poses further apart than this say nothing of the head's speed (a dropped run of frames).
 pub const SPEED_GAP_MS: f64 = 250.0;
-/// How quickly the view eases toward the pose carried on (per second). At 12 the view came to rest 140 ms after a
-/// stop with output::WEBCAM_SMOOTHING, on two recordings at 30 Hz, where a game drawing the same poses through
-/// cameraunlock-core came to rest in 80. At 20 it is 92 ms and a turn is drawn 14 to 22 ms sooner, with about the
-/// game's shake, and a still head's view moves 27% more than at 12 (18% more than the game's). At 15 Hz it shakes
-/// about twice as much as the game, and more than it did at 12.
-pub const EASE_PER_S: f64 = 20.0;
+/// How quickly the view eases toward the pose carried on (per second).
+pub const EASE_PER_S: f64 = 18.0;
 /// A frame drawn this long after the last is drawn where the head is, not eased toward it.
 pub const EASE_GAP_MS: f64 = 250.0;
 
@@ -63,6 +62,8 @@ pub struct FrameFill {
     following: bool,
     /// Per millisecond, from the latest two poses; zero when they say nothing of it.
     speed: [f64; AXES],
+    /// The speed averaged over SPEED_MS, which is what a pose is carried on at.
+    steadied: [f64; AXES],
     /// How much of its speed each axis is carried on at, 0 to 1.
     carry: [f64; AXES],
     shown: Option<[f64; AXES]>,
@@ -77,7 +78,7 @@ pub struct FrameFill {
 
 impl Default for FrameFill {
     fn default() -> FrameFill {
-        FrameFill { latest: None, following: false, speed: [0.0; AXES], carry: [1.0; AXES], shown: None, shown_capture_ns: 0, shown_at_ms: f64::NEG_INFINITY, centred_afresh: false, unsettled: 0 }
+        FrameFill { latest: None, following: false, speed: [0.0; AXES], steadied: [0.0; AXES], carry: [1.0; AXES], shown: None, shown_capture_ns: 0, shown_at_ms: f64::NEG_INFINITY, centred_afresh: false, unsettled: 0 }
     }
 }
 
@@ -102,6 +103,7 @@ impl FrameFill {
         }
         let now = pose.map(axes);
         let released = 1.0 - (-dt / RELEASE_MS).exp();
+        let averaged = 1.0 - (-dt / SPEED_MS).exp();
         for a in 0..AXES {
             let speed_before = self.speed[a];
             self.speed[a] = match (now, before) {
@@ -110,10 +112,12 @@ impl FrameFill {
                     let slowed_per_s = (speed_before.abs() - speed.abs()) * 1000.0;
                     let braked = (1.0 - slowed_per_s / BRAKE_PER_S).clamp(0.0, 1.0);
                     self.carry[a] = braked.min(self.carry[a] + (1.0 - self.carry[a]) * released);
+                    self.steadied[a] += (speed - self.steadied[a]) * averaged;
                     speed
                 }
                 _ => {
                     self.carry[a] = 1.0;
+                    self.steadied[a] = 0.0;
                     0.0
                 }
             };
@@ -151,7 +155,7 @@ impl FrameFill {
         let ahead = (now - capture_ns as f64 / 1e6).clamp(0.0, PREDICT_MS);
         let mut target = p;
         for a in 0..AXES {
-            target[a] = p[a] + self.speed[a] * self.carry[a] * ahead;
+            target[a] = p[a] + self.steadied[a] * self.carry[a] * ahead;
         }
         let k = if self.shown.is_some() && gap <= EASE_GAP_MS { 1.0 - (-EASE_PER_S * gap / 1000.0).exp() } else { 1.0 };
         let mut s = self.shown.unwrap_or(target);
