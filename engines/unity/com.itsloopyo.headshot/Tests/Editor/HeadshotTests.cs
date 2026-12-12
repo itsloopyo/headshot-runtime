@@ -492,7 +492,7 @@ namespace Itsloopyo.Headshot.Tests
                 int count = Int();
                 int w = Int(), h = Int();
                 long t0 = HeadshotSession.NowNs();
-                for (int i = 0; i < Math.Min(count, 300) && (centres.Count == 0 || !centres[centres.Count - 1].StartsWith("{\"version\":2,")); i++)
+                for (int i = 0; i < Math.Min(count, 300) && (centres.Count == 0 || !centres[centres.Count - 1].StartsWith("{\"version\":4,")); i++)
                 {
                     clip.ReadBytes(16);
                     tracker.Session.PushFrame(clip.ReadBytes(w * h), w, w, h, t0 + 100000000L * i);
@@ -502,8 +502,8 @@ namespace Itsloopyo.Headshot.Tests
                 }
             }
             Assert.GreaterOrEqual(centres.Count, 2, "a centre taken, then levelled: " + string.Join(" ", centres));
-            StringAssert.StartsWith("{\"version\":1,", centres[0]);
-            StringAssert.StartsWith("{\"version\":2,", centres[centres.Count - 1]);
+            StringAssert.StartsWith("{\"version\":3,", centres[0]);
+            StringAssert.StartsWith("{\"version\":4,", centres[centres.Count - 1]);
             yield return new ExitPlayMode();
         }
 

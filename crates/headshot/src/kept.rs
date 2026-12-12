@@ -16,11 +16,12 @@ struct Kept {
     fov_deg: f64,
     centre: Centre,
 }
-/// A centre read as the camera's own view of the head.
-const KEPT_VERSION: u32 = 1;
-/// A centre levelled by the camera's up ([`Centre::levelled`]). A tracker that reads only
-/// version 1 refuses it, as it would read it unlevelled.
-const KEPT_VERSION_LEVEL: u32 = 2;
+/// A centre read as the camera's own view of the head. (Versions 1 and 2 were the same two with
+/// positions for a head of 200 mm, not [`crate::tracker`]'s 206.7.)
+const KEPT_VERSION: u32 = 3;
+/// A centre levelled by the camera's up ([`Centre::levelled`]). A version of its
+/// own, as it would be read unlevelled without.
+const KEPT_VERSION_LEVEL: u32 = 4;
 
 /// `centre`, taken at a field of view of `fov_deg`, as a string to keep.
 pub fn write_kept(centre: &Centre, fov_deg: f64) -> String {
@@ -82,23 +83,23 @@ mod tests {
     }
 
     #[test]
-    fn a_levelled_centre_is_kept_as_version_2_and_reads_back() {
+    fn a_levelled_centre_is_kept_as_version_4_and_reads_back() {
         let level = centre().levelled([0.3, -0.9, 0.2].map(|v: f64| v / (0.3f64 * 0.3 + 0.81 + 0.04).sqrt()));
         let kept = write_kept(&level, 56.0);
-        assert!(kept.starts_with("{\"version\":2,"), "{kept}");
+        assert!(kept.starts_with("{\"version\":4,"), "{kept}");
         assert_eq!(read_kept(&kept, 56.0), Ok(level));
-        assert!(write_kept(&centre(), 56.0).starts_with("{\"version\":1,"), "a centre not levelled stays version 1, which released trackers read");
+        assert!(write_kept(&centre(), 56.0).starts_with("{\"version\":3,"), "a centre not levelled has the other version");
     }
 
     #[test]
     fn a_kept_centre_of_another_version_or_no_json_is_refused() {
-        let other = write_kept(&centre(), 56.0).replace("\"version\":1", "\"version\":3");
-        assert!(read_kept(&other, 56.0).unwrap_err().contains("version 3"));
-        let unlevelled_two = write_kept(&centre(), 56.0).replace("\"version\":1", "\"version\":2");
-        assert!(read_kept(&unlevelled_two, 56.0).unwrap_err().contains("not levelled"));
+        let other = write_kept(&centre(), 56.0).replace("\"version\":3", "\"version\":1");
+        assert!(read_kept(&other, 56.0).unwrap_err().contains("version 1"), "one for a head of 200 mm");
+        let unlevelled_four = write_kept(&centre(), 56.0).replace("\"version\":3", "\"version\":4");
+        assert!(read_kept(&unlevelled_four, 56.0).unwrap_err().contains("not levelled"));
         assert!(read_kept("{}", 56.0).unwrap_err().contains("version none"));
         assert!(read_kept("nope", 56.0).unwrap_err().contains("not JSON"));
-        assert!(read_kept("{\"version\":1,\"fov_deg\":56.0}", 56.0).unwrap_err().contains("could not be read"));
+        assert!(read_kept("{\"version\":3,\"fov_deg\":56.0}", 56.0).unwrap_err().contains("could not be read"));
     }
 
     /// A kept centre is an app's stored string: one changed or corrupted in storage is refused, not turned into

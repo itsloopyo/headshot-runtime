@@ -52,8 +52,9 @@ pub use lane::{Lane, LaneAnswer, LaneJob};
 /// Nanoseconds on one monotonic clock, which a live frame's capture time is on too.
 pub type Clock = fn() -> i64;
 
-/// Vertical head size the depth is recovered from, millimetres.
-const HEAD_SIZE_MM: f32 = 200.0;
+/// Vertical head size the depth is recovered from, millimetres: the one the pose net's size labels
+/// were made with.
+const HEAD_SIZE_MM: f32 = 206.7;
 /// The upright depth crop is read on every this many frames the jump gate admits and whose
 /// pose is not a repeat ([`coherence::HELD_FRAME_SPREAD_DEG`]), and skipped when that frame's
 /// depth is held (see [`crate::keyed_depth::Source`]).

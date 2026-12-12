@@ -299,9 +299,9 @@ func level_centre(tracker: HeadshotTracker) -> void:
 		tracker._process(0.1)
 		if i == 10:
 			tracker.recenter()
-		if not centres.is_empty() and centres.back().begins_with("{\"version\":2,"):
+		if not centres.is_empty() and centres.back().begins_with("{\"version\":4,"):
 			break
-	check(centres.size() >= 2 and centres[0].begins_with("{\"version\":1,") and centres.back().begins_with("{\"version\":2,"),
+	check(centres.size() >= 2 and centres[0].begins_with("{\"version\":3,") and centres.back().begins_with("{\"version\":4,"),
 		"a centre taken, then levelled: %s" % [centres])
 
 

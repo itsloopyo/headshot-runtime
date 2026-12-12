@@ -392,8 +392,8 @@ fn by_default_the_centre_taken_is_levelled_by_the_tilt_measured_from_frames_push
     }
     let taken = taken.expect("a centre taken at the recenter");
     let levelled = levelled.expect("the centre levelled once the tilt was measured");
-    assert!(taken.starts_with("{\"version\":1,"), "taken before the tilt was known: {taken}");
-    assert!(levelled.starts_with("{\"version\":2,"), "{levelled}");
+    assert!(taken.starts_with("{\"version\":3,"), "taken before the tilt was known: {taken}");
+    assert!(levelled.starts_with("{\"version\":4,"), "{levelled}");
     let levelled = CString::new(levelled).unwrap();
     ok(unsafe { headshot_session_set_centre(session, levelled.as_ptr()) });
     // (A kept centre is taken up with the next frame.)
@@ -429,14 +429,14 @@ fn a_camera_started_again_tells_of_the_centre_only_once_it_is_levelled_again() {
     }
     ok(unsafe { headshot_session_recenter(session) });
     let first = levelled_kept(session, Duration::from_secs(30));
-    assert!(first.starts_with("{\"version\":2,"), "{first}");
+    assert!(first.starts_with("{\"version\":4,"), "{first}");
     ok(unsafe { headshot_session_stop(session) });
     wait_for(session, EVENT_CAMERA_CLOSED, Duration::from_secs(10));
     // (The start unlevels the centre until the tilt is measured again, and that is not told of as a levelled centre.)
     ok(unsafe { headshot_session_start(session, std::ptr::null()) });
     wait_for(session, EVENT_STARTED, Duration::from_secs(10));
     let again = levelled_kept(session, Duration::from_secs(30));
-    assert!(again.starts_with("{\"version\":2,"), "{again}");
+    assert!(again.starts_with("{\"version\":4,"), "{again}");
     unsafe { headshot_session_free(session) };
 }
 

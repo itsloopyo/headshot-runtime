@@ -120,7 +120,7 @@ test('the tracker asks for a frame a second, one at a time, and levels the centr
     if (said.kept) kept.push(said.kept);
   }
   assert.equal(kept.length, 1, 'the levelled centre is given out again, once');
-  assert.equal(version(kept[0]), 2);
+  assert.equal(version(kept[0]), 4);
   assert.throws(() => tracker.cameraTiltMeasured(levelled, 0), /no frame out/);
 });
 
@@ -144,12 +144,12 @@ test('measured again from the start, the centre is unlevelled meanwhile and give
     }
     return null;
   };
-  assert.equal(version(await kept()), 2);
+  assert.equal(version(await kept()), 4);
   tracker.startCameraTilt();
-  assert.equal(version(await kept()), 1, 'unlevelled while it is measured again');
+  assert.equal(version(await kept()), 3, 'unlevelled while it is measured again');
   const again = await measure(cameraNet(-3, 10, 300));
   assert.ok(Math.abs(again.pitchDeg - 10) < 0.1, JSON.stringify(again));
-  assert.equal(version(await kept()), 2);
+  assert.equal(version(await kept()), 4);
 });
 
 test('a measuring that failed ends, and the centre stays as it is', async (t) => {
@@ -221,9 +221,9 @@ test('frames turned while a measurement is out: it is turned on with them, and a
   }
   // A quarter turn clockwise takes a roll of 5 to -85.
   assert.ok(Math.abs(levelled.rollDeg + 85) < 0.2 && Math.abs(levelled.pitchDeg + 20) < 0.2, JSON.stringify(levelled));
-  assert.equal(version(await nextKept(tracker, clock)), 2);
+  assert.equal(version(await nextKept(tracker, clock)), 4);
   tracker.setTurn(0);
-  assert.equal(version(await nextKept(tracker, clock)), 2, 'given out again, still levelled, with no measuring');
+  assert.equal(version(await nextKept(tracker, clock)), 4, 'given out again, still levelled, with no measuring');
   for (let i = 0; i < 40; i++) assert.equal((await step(tracker, clock)).said.measureTilt, false);
 });
 
@@ -234,10 +234,10 @@ test("a device's gravity levels the centre in place of measuring, and a reading 
   const back = (20 * Math.PI) / 180;
   const level = tracker.levelByGravity(0, 9.81 * Math.cos(back), 9.81 * Math.sin(back), 0);
   assert.ok(Math.abs(level.pitchDeg - 20) < 1e-6 && Math.abs(level.rollDeg) < 1e-6, JSON.stringify(level));
-  assert.equal(version(await nextKept(tracker, clock)), 2);
+  assert.equal(version(await nextKept(tracker, clock)), 4);
   for (let i = 0; i < 40; i++) assert.equal((await step(tracker, clock)).said.measureTilt, false, 'the measuring ended');
   tracker.clearCameraTilt();
-  assert.equal(version(await nextKept(tracker, clock)), 1);
+  assert.equal(version(await nextKept(tracker, clock)), 3);
   assert.throws(() => tracker.setTurn(undefined), /a turn of NaN/);
   assert.throws(() => tracker.cameraTiltMeasured({ rollDeg: 0, pitchDeg: 0, fovDeg: 70, rollSdDeg: 1, pitchSdDeg: 1, logFocalSd: 0.1 }), /a turn of NaN|no frame out/);
 });

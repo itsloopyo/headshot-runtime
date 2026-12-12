@@ -343,7 +343,7 @@ bool FHeadshotSubsystemTest::RunTest(const FString&)
 		const int32 Count = FMath::Min(int32(BigEndian32(Clip.GetData() + 4)), int32((Clip.Num() - 16) / (16 + int64(W) * H)));
 		const int64 T0 = FHeadshotSession::NowNs();
 		FString Kept;
-		for (int32 I = 0; I < FMath::Min(Count, 300) && !Kept.StartsWith(TEXT("{\"version\":2,")); ++I)
+		for (int32 I = 0; I < FMath::Min(Count, 300) && !Kept.StartsWith(TEXT("{\"version\":4,")); ++I)
 		{
 			const uint8* Luma = Clip.GetData() + 16 + int64(I) * (16 + W * H) + 16;
 			TestEqual(TEXT("push"), Headshot->Session().PushFrame(Luma, W, W, H, T0 + int64(I) * 100000000), HEADSHOT_OK);
@@ -352,7 +352,7 @@ bool FHeadshotSubsystemTest::RunTest(const FString&)
 			Headshot->Tick(0.1f);
 			Headshot->Session().Kept(Kept);
 		}
-		TestTrue(FString::Printf(TEXT("the centre levelled: %s"), *Kept), Kept.StartsWith(TEXT("{\"version\":2,")));
+		TestTrue(FString::Printf(TEXT("the centre levelled: %s"), *Kept), Kept.StartsWith(TEXT("{\"version\":4,")));
 	}
 	UWorld* World = Game->GetWorld();
 	Game->Shutdown();
