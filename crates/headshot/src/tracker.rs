@@ -58,6 +58,12 @@ const HEAD_SIZE_MM: f32 = 200.0;
 /// pose is not a repeat ([`coherence::HELD_FRAME_SPREAD_DEG`]), and skipped when that frame's
 /// depth is held (see [`crate::keyed_depth::Source`]).
 const UPRIGHT_EVERY: u32 = 4;
+/// The upright depth crop is sized within this factor, either way, of the tracking crop's own
+/// reading of the head. Sized by the depth alone, a depth gone far off cut a crop so small that
+/// the net read the head smaller still: from a head tipped 75 degrees down, a recording's depth
+/// ran from 0.9 m to over 200 and stayed there with the head level again. On eight
+/// recordings the two sizes were otherwise between 0.58 and 1.43 of each other.
+const UPRIGHT_MAX_RATIO: f32 = 1.5;
 /// opentrack's default diagonal field of view, for a camera that reports none.
 pub const DEFAULT_FOV_DEG: f64 = 56.0;
 
@@ -1245,11 +1251,13 @@ impl<N: PoseNets> Tracker<N> {
     /// The pose net's head half-height on a second crop turned upright, since the tracking
     /// crop's size reading is distorted by roll. The crop is sized from `expected`, the
     /// keyed depth's size this frame, rather than from the reading itself: a crop sized by
-    /// the reading it produces lets the reading wander.
+    /// the reading it produces lets the reading wander. It stays within [`UPRIGHT_MAX_RATIO`]
+    /// of `face`'s size.
     async fn upright_size(&mut self, face: &Face, expected: f32) -> Result<f32, nets::Error> {
         let (w, h) = (self.w, self.h);
         let r = face.rotation;
         let roll = fmath::atan2(-2.0 * (r.x * r.y - r.z * r.w), 1.0 - 2.0 * (r.x * r.x + r.z * r.z));
+        let expected = expected.clamp(face.size / UPRIGHT_MAX_RATIO, face.size * UPRIGHT_MAX_RATIO);
         let patch = ((expected * 2.0 * PATCH_MULT * POSITION_SCALE) as i64).clamp(1, 2 * w.max(h) as i64) as usize;
         let bufs = &mut self.depth_bufs;
         bufs.crop.resize(patch * patch, 0);
@@ -1470,5 +1478,60 @@ mod tests {
         assert_eq!(t.anchor(&face, &loc, LMK_VIS_HOLD + 0.1).center_x(), 320.0 + step, "a share of the way on the frame it settles");
         let stale = Located { fresh: false, ..loc };
         assert_eq!(t.anchor(&face, &stale, LMK_VIS_HOLD + 0.1).center_x(), 320.0 + step, "and between the localizer's runs");
+    }
+
+    /// Reads the head as twice the lit square on black at the crop's middle, and as three
+    /// tenths of the crop when the square fills it.
+    struct LitSquare;
+
+    impl Landmarks for LitSquare {
+        async fn landmark_visibility(&mut self, _: &[f32]) -> Result<[f32; LANDMARKS], nets::Error> {
+            Ok([1.0; LANDMARKS])
+        }
+    }
+
+    impl PoseNets for LitSquare {
+        async fn pose(&mut self, inputs: &[&[f32]]) -> Result<Vec<PoseRead>, nets::Error> {
+            let read = |input: &&[f32]| {
+                let black = input.iter().fold(f32::MAX, |a, &v| a.min(v));
+                let lit = input[INPUT / 2 * INPUT..][..INPUT].iter().filter(|&&v| v > black + 0.1).count();
+                let size = if input[INPUT / 2 * INPUT] > black + 0.1 || lit == 0 { 0.3 } else { 2.0 * lit as f32 / INPUT as f32 };
+                PoseRead { pos_size: [0.0, 0.0, size], quat: [0.0, 0.0, 0.0, 1.0] }
+            };
+            Ok(inputs.iter().map(read).collect())
+        }
+    }
+
+    #[test]
+    fn a_depth_gone_far_off_comes_back_while_the_tracking_crop_has_the_head() {
+        const SIZE: f32 = 60.0;
+        let mut t = Tracker::new(LitSquare, || 0, 56.0);
+        (t.w, t.h) = (640, 480);
+        t.luma = vec![0; 640 * 480];
+        for y in 210..270 {
+            for x in 290..350 {
+                t.luma[y * 640 + x] = (130.0 + 30.0 * ((x as f32 * 0.21).sin() + (y as f32 * 0.17).cos() + (0.013 * (x * y % 640) as f32).sin())) as u8;
+            }
+        }
+        let face = Face::at(320.0, 240.0, SIZE, Quat::IDENTITY, Quat::IDENTITY, 0.0);
+        let publish = |t: &mut Tracker<LitSquare>| {
+            t.capture_ns += 33_333_333;
+            now(t.publish(&face)).unwrap().expect("a still head is published").z
+        };
+        for _ in 0..20 {
+            publish(&mut t);
+        }
+        let right = publish(&mut t);
+        for _ in 0..40 {
+            t.depth.track(&t.luma, t.w, t.h, face.cx, face.cy, SIZE, face.rotation, t.capture_ns);
+            t.depth.measure(SIZE / 10.0);
+        }
+        let off = publish(&mut t);
+        assert!(off > 1.2 * right, "the depth was put far off: {off:.0} cm against {right:.0}");
+        for _ in 0..300 {
+            publish(&mut t);
+        }
+        let z = publish(&mut t);
+        assert!((z / right - 1.0).abs() < 0.05, "the depth is {z:.0} cm, ten seconds after it was {right:.0} and was put far off");
     }
 }
