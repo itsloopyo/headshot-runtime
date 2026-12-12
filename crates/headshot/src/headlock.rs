@@ -50,6 +50,16 @@
 //!   yaw and pitch, a degree a second taken as a centimetre a second; roll's only past
 //!   [`ROLL_PER_YAW`] of yaw's.
 //!
+//! - Two readings are put right before any of that, while the face registers. While roll leads, roll
+//!   is what the face has turned in the picture, drawn back to the net's reading at [`ROLL_SHARE`] a
+//!   frame and never over [`ROLL_REACH`] from it: the net's roll shakes more than the picture's does
+//!   in a slow tilt. And while the head tilts without nodding, pitch closes on its reading slowly
+//!   ([`TILT_HELD_SHARE`]): the net reads nods into a tilting head that it did not make. On the
+//!   owner's take of 12 December, against MediaPipe's pose of the same frames, the net's pitch was
+//!   2.2 degrees off over small tilts whose true pitch moved 1.35, and did not follow it at all (a
+//!   correlation of -0.02). A nod made inside a tilt is shown late for it: one of 30 degrees a second
+//!   in a tilt of 60 is 4.7 degrees behind at the furthest, one of 45 in a tilt of 90 6.9.
+//!
 //! The face's registered motion tells moving from still and how fast each axis may be moving:
 //! a sideways shift counts towards both yaw and x, since it is a turn or a lean and only the
 //! pose net tells which. A held step follows it for roll, whose step is the face's own turn in
@@ -64,8 +74,9 @@
 //! is within 2 ms of where it is with no move smoothing behind a zero-lag pose.
 
 use crate::flow::Flow;
+use crate::jump_gate::JUMP_DEG;
 use crate::pose::Pose;
-use crate::quat;
+use crate::quat::{self, Quat};
 
 /// The picture change under which the head is still, and over which it moves.
 const IMAGE_STILL: f32 = 0.0065;
@@ -132,6 +143,33 @@ const HELD_SHARE_MIN: f64 = 0.15;
 /// on its own was held, 379 ms behind at the half way rather than 252 (moves at 100%).
 const LEAD_SHARES: (f64, f64) = (0.3, 0.6);
 const LEAD_FLOOR: f64 = 0.25;
+/// The share of its distance from the net's roll that the roll carried by the face's turn in the
+/// picture closes a frame at 30 frames a second, and how far from it, degrees, it may be. The
+/// second bounds what a camera that itself turns, a frame that gave no pose, or a registration gone
+/// wrong can do. With no registration the distance closes at [`ROLL_LOST_SHARE`] of itself a frame.
+const ROLL_SHARE: f64 = 0.15;
+const ROLL_REACH: f64 = 1.5;
+const ROLL_LOST_SHARE: f64 = 0.5;
+/// The speed of the faster of yaw and pitch, as a share of roll's (taken as at least the start of
+/// [`TILT_SPEEDS`]), from which roll goes back to the net's and at which it is the net's: a turn or
+/// a nod seen by a camera that is not square to the head turns the face in the picture too.
+const OTHER_PER_ROLL: (f64, f64) = (0.5, 1.0);
+/// Roll's speed, degrees a second, from which the head counts as tilting and at which it does fully.
+const TILT_SPEEDS: (f64, f64) = (8.0, 25.0);
+/// Pitch's speed as a share of roll's from which a tilting head counts as nodding too and at which
+/// it does fully: by the net's reading alone, and by the lesser of that and of what the face's move
+/// up or down shows, when the two go the same way.
+const NOD_PER_ROLL: (f64, f64) = (0.5, 1.0);
+const SEEN_NOD_PER_ROLL: (f64, f64) = (0.25, 0.5);
+/// The share of the distance to its reading that pitch closes a frame at 30 frames a second while
+/// the head tilts, at [`TILT_FULL_MOVES`] of move smoothing and more; at none it is as read.
+const TILT_HELD_SHARE: f64 = 0.1;
+const TILT_FULL_MOVES: f64 = 0.25;
+/// Seconds over which that hold comes on as a tilt starts or goes as a nod does, and over which it
+/// goes as a tilt ends. Let go faster at the end, the view slides the rest of the way to the reading
+/// once the head has stopped.
+const TILT_ON_S: f64 = 0.05;
+const TILT_OFF_S: f64 = 0.5;
 
 /// What the tracker saw of the face's motion on the frame a pose came from.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -195,6 +233,14 @@ pub struct Headlock {
     speeds: [f64; FLOW_FRAMES],
     speed_count: usize,
     last_input: [f64; 6],
+    last_quat: Option<Quat>,
+    /// How far the roll carried by the picture is from the net's, degrees.
+    roll_offset: f64,
+    /// How much the head counts as tilting without nodding, 0 to 1, and the pitch held through it.
+    tilting: f64,
+    /// How fast the face's move up or down says pitch moves, averaged as `velocity` is.
+    lift: f64,
+    tilt_pitch: f64,
     /// Each axis's averaged speed, per second.
     velocity: [f64; 6],
     afresh: bool,
@@ -239,6 +285,7 @@ impl Headlock {
     pub fn filter(&mut self, pose: &Pose, signals: &Signals, p: &HeadlockParams) -> Pose {
         let input = [pose.yaw, pose.pitch, pose.roll, pose.x, pose.y, pose.z];
         let dt = (pose.capture_ns - self.last_ns) as f64 * 1e-9;
+        let jumped = self.last_quat.replace(pose.quat).is_some_and(|last| quat::geodesic_deg(pose.quat, last) > JUMP_DEG);
         let fresh = self.out.is_none() || !(dt > 0.0 && dt <= GAP_S) || quat::yxz_pole_fade(pose.quat) < 1.0;
         self.last_ns = pose.capture_ns;
         self.afresh = fresh;
@@ -247,6 +294,10 @@ impl Headlock {
             self.out = Some(input);
             self.speed_count = 0;
             self.last_input = input;
+            self.roll_offset = 0.0;
+            self.tilting = 0.0;
+            self.lift = 0.0;
+            self.tilt_pitch = input[1];
             self.velocity = [0.0; 6];
             self.seen = [0.0; 6];
             self.walked = [0.0; 6];
@@ -257,7 +308,32 @@ impl Headlock {
             let change = if i == 0 || i == 2 { quat::wrap_deg(input[i] - self.last_input[i]) } else { input[i] - self.last_input[i] };
             *v += averaged * (change / dt - *v);
         }
+        let net_rolled = quat::wrap_deg(input[2] - self.last_input[2]);
         self.last_input = input;
+        // Move smoothing, 0 to 1, as HeadlockParams::new took it.
+        let moves = p.held_share.ln() / HELD_SHARE_MIN.ln();
+        let roll_speed = self.velocity[2].abs();
+        let others = self.velocity[0].abs().max(self.velocity[1].abs());
+        let reach = ROLL_REACH * (1.0 - ramp(others / roll_speed.max(TILT_SPEEDS.0), OTHER_PER_ROLL.0, OTHER_PER_ROLL.1));
+        self.roll_offset = match signals.flow {
+            Some(f) => ((1.0 - per_frame(ROLL_SHARE, dt)) * (self.roll_offset + f.turn.to_degrees() - net_rolled)).clamp(-reach, reach),
+            None => self.roll_offset * (1.0 - per_frame(ROLL_LOST_SHARE, dt)),
+        };
+        self.lift += averaged * (signals.flow.map_or(0.0, |f| -f.dy * PITCH_PER_SHIFT / dt) - self.lift);
+        let seen_nod = if self.lift * self.velocity[1] > 0.0 { self.lift.abs().min(self.velocity[1].abs()) } else { 0.0 };
+        let tilt_speed = roll_speed.max(TILT_SPEEDS.0);
+        let nodding = ramp(self.velocity[1].abs() / tilt_speed, NOD_PER_ROLL.0, NOD_PER_ROLL.1).max(ramp(seen_nod / tilt_speed, SEEN_NOD_PER_ROLL.0, SEEN_NOD_PER_ROLL.1));
+        // A jump the tracker's gate let through is shown as read, not eased to. (The hold is as of
+        // the frame before, so the jump's own roll does not bring it on.)
+        if jumped {
+            self.tilting = 0.0;
+        }
+        let tilt_held = TILT_HELD_SHARE.powf(self.tilting * (moves / TILT_FULL_MOVES).min(1.0));
+        let tilting = if signals.flow.is_some() { ramp(roll_speed, TILT_SPEEDS.0, TILT_SPEEDS.1) * (1.0 - nodding) } else { 0.0 };
+        let over = if tilting > self.tilting { TILT_ON_S } else { TILT_OFF_S + (TILT_ON_S - TILT_OFF_S) * nodding };
+        self.tilting += (1.0 - (-dt / over).exp()) * (tilting - self.tilting);
+        self.tilt_pitch += per_frame(tilt_held, dt) * (input[1] - self.tilt_pitch);
+        let input = [input[0], self.tilt_pitch, quat::wrap_deg(input[2] + self.roll_offset), input[3], input[4], input[5]];
         // Without the picture's change nothing is known of how the head moved: the pose is
         // shown as read.
         let image_w = if signals.motion.is_nan() { 1.0 } else { ramp(signals.motion as f64, IMAGE_STILL as f64, IMAGE_MOVING as f64) };
@@ -298,8 +374,6 @@ impl Headlock {
             let registered = f.dy.abs() * PITCH_PER_SHIFT / dt;
             speed[1] += turning * (registered - speed[1]);
         }
-        // Move smoothing, 0 to 1, as HeadlockParams::new took it.
-        let moves = p.held_share.ln() / HELD_SHARE_MIN.ln();
         let held_through_a_turn = per_frame(p.held_share * (1.0 - moves * turning), dt);
         speed[5] -= self.velocity[0].abs().max(self.velocity[1].abs());
         speed[2] -= ROLL_PER_YAW * self.velocity[0].abs();

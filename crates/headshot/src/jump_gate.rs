@@ -11,7 +11,7 @@
 use crate::pose::Pose;
 use crate::quat::{geodesic_deg, Quat};
 
-const JUMP_DEG: f64 = 35.0;
+pub(crate) const JUMP_DEG: f64 = 35.0;
 const CONSISTENT_DEG: f64 = 35.0;
 const CONFIRM_FRAMES: u32 = 3;
 /// So output that never agrees with itself cannot freeze tracking for good.

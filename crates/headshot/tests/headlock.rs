@@ -420,3 +420,148 @@ fn a_slow_turn_of_one_axis_alone_is_not_held_back() {
         }
     }
 }
+
+/// A head tilting 40 degrees either way every 4 seconds at 30 frames a second (about as the owner
+/// did in the slow tilts of 12 December), as the net reads it with `nod` and `shake` degrees at 2.5 times a second on its pitch and roll. Returns, for
+/// each frame from the second second on, how far the view's pitch and roll moved in it, and how
+/// far the tilt did.
+fn tilts(moves: f64, nod: f64, shake: f64, registers: bool) -> Vec<(f64, f64, f64)> {
+    let params = HeadlockParams::new(0.5, moves);
+    let mut headlock = Headlock::default();
+    let tilt = |frame: i64| 40.0 * (std::f64::consts::TAU * frame as f64 / 120.0).sin();
+    let mut last = Pose::ZERO;
+    let mut steps = Vec::new();
+    for frame in 0..360 {
+        let wave = (std::f64::consts::TAU * frame as f64 / 12.0).sin();
+        let (pitch, roll) = (nod * wave, tilt(frame) + shake * wave);
+        let read = Pose { pitch, roll, quat: from_euler_yxz(0.0, pitch, roll), capture_ns: (frame + 1) * FRAME_NS, ..Pose::ZERO };
+        let turned = tilt(frame) - tilt(frame - 1);
+        let flow = registers.then_some(Flow { dx: 0.0, dy: 0.0, log_scale: 0.0, turn: turned.to_radians() });
+        let out = headlock.filter(&read, &Signals { motion: MOVING, flow, distance_cm: Some(80.0) }, &params);
+        if frame >= 60 {
+            steps.push((out.pitch - last.pitch, out.roll - last.roll, turned));
+        }
+        last = out;
+    }
+    steps
+}
+
+#[test]
+fn a_nod_the_net_reads_into_a_tilt_is_mostly_not_shown() {
+    let read = rms(&tilts(0.0, 1.0, 0.0, true).iter().map(|s| s.0).collect::<Vec<_>>());
+    let shown = rms(&tilts(0.25, 1.0, 0.0, true).iter().map(|s| s.0).collect::<Vec<_>>());
+    assert!(shown < 0.4 * read, "the view's pitch moved {shown:.3} degrees a frame in a tilt, against {read:.3} read");
+}
+
+#[test]
+fn roll_the_net_shakes_in_a_tilt_is_mostly_not_shown() {
+    let off = |shake: f64| rms(&tilts(0.25, 0.0, shake, true).iter().map(|s| s.1 - s.2).collect::<Vec<_>>());
+    assert!(off(0.0) < 1e-3, "a tilt read cleanly moved the view {:.4} degrees a frame off it", off(0.0));
+    let read = 0.5 * 2.0 * (std::f64::consts::PI / 12.0).sin() / 2f64.sqrt();
+    assert!(off(0.5) < 0.6 * read, "the view's roll shook {:.3} degrees a frame in a tilt, against {read:.3} read", off(0.5));
+}
+
+#[test]
+fn a_tilt_that_does_not_register_is_shown_as_read() {
+    for (pitch, roll, tilted) in tilts(0.0, 0.0, 0.0, false) {
+        assert!(pitch.abs() < 1e-9 && (roll - tilted).abs() < 1e-6, "the view's roll moved {roll:.4} where the head's moved {tilted:.4}");
+    }
+    let registered = rms(&tilts(0.25, 1.0, 0.0, true).iter().map(|s| s.0).collect::<Vec<_>>());
+    let unregistered = rms(&tilts(0.25, 1.0, 0.0, false).iter().map(|s| s.0).collect::<Vec<_>>());
+    assert!(unregistered > 1.8 * registered, "pitch moved {unregistered:.3} degrees a frame with no picture, {registered:.3} with one");
+}
+
+#[test]
+fn a_nod_made_while_tilting_is_shown() {
+    // 60 degrees a second of pitch and of roll together.
+    let params = HeadlockParams::new(0.5, 0.25);
+    let mut headlock = Headlock::default();
+    for frame in 0..=25i64 {
+        let at = 2.0 * (frame - 10).max(0) as f64;
+        let step = if frame > 10 { 2.0f64 } else { 0.0 };
+        let read = Pose { pitch: at, roll: at, quat: from_euler_yxz(0.0, at, at), capture_ns: (frame + 1) * FRAME_NS, ..Pose::ZERO };
+        let out = headlock.filter(&read, &Signals { motion: MOVING, flow: Some(Flow { dx: 0.0, dy: -step / 70.0, log_scale: 0.0, turn: step.to_radians() }), distance_cm: Some(80.0) }, &params);
+        assert!((out.pitch - at).abs() < 1.0, "frame {frame}: the view's pitch is at {:.2}, the head's at {at}", out.pitch);
+    }
+}
+
+#[test]
+fn a_camera_that_turns_itself_moves_the_views_roll_little() {
+    // The picture turns 3 degrees a frame while the head's roll, read level, stays put.
+    let params = HeadlockParams::new(0.5, 0.25);
+    let mut headlock = Headlock::default();
+    for frame in 0..40 {
+        let turn = if (10..20).contains(&frame) { 3.0f64.to_radians() } else { 0.0 };
+        let out = headlock.filter(&pose(0.0, 0.0, frame), &Signals { motion: MOVING, flow: Some(Flow { dx: 0.0, dy: 0.0, log_scale: 0.0, turn }), distance_cm: Some(80.0) }, &params);
+        assert!(out.roll.abs() <= 1.5 + 1e-9, "frame {frame}: the view rolled {:.2} degrees with the camera", out.roll);
+        assert!(frame < 39 || out.roll.abs() < 0.5, "the view's roll is still {:.2} degrees off", out.roll);
+    }
+}
+
+#[test]
+fn a_nod_the_face_shows_begun_inside_a_tilt_is_followed() {
+    // 30 degrees a second of pitch for half a second, inside a tilt of 60.
+    let params = HeadlockParams::new(0.5, 0.25);
+    let furthest = |lifts: bool| {
+        let mut headlock = Headlock::default();
+        let mut furthest = 0.0f64;
+        for frame in 0..50i64 {
+            let (pitch, roll) = ((frame - 20).clamp(0, 15) as f64, 2.0 * frame as f64);
+            let nods = (21..=35).contains(&frame) && lifts;
+            let read = Pose { pitch, roll, quat: from_euler_yxz(0.0, pitch, roll), capture_ns: (frame + 1) * FRAME_NS, ..Pose::ZERO };
+            let flow = Some(Flow { dx: 0.0, dy: if nods { -1.0 / 70.0 } else { 0.0 }, log_scale: 0.0, turn: 2f64.to_radians() });
+            let out = headlock.filter(&read, &Signals { motion: MOVING, flow, distance_cm: Some(80.0) }, &params);
+            furthest = furthest.max((out.pitch - pitch).abs());
+        }
+        furthest
+    };
+    let (seen, unseen) = (furthest(true), furthest(false));
+    assert!(seen < 5.0 && seen < 0.7 * unseen, "the view's pitch fell {seen:.2} degrees behind a nod the face showed, {unseen:.2} behind one it did not");
+}
+
+#[test]
+fn a_turn_seen_by_a_camera_off_square_does_not_roll_the_view() {
+    for speed in [10.0, 50.0] {
+        // A turn whose face turns 0.2 degrees in the picture for each degree of it, and no roll
+        // in the pose.
+        let params = HeadlockParams::new(0.5, 0.25);
+        let mut headlock = Headlock::default();
+        for frame in 0..40i64 {
+            let yaw = speed / 30.0 * (frame - 10).clamp(0, 24) as f64;
+            let step = if (11..=34).contains(&frame) { speed / 30.0 } else { 0.0 };
+            let flow = Some(Flow { dx: -step / 69.0, dy: 0.0, log_scale: 0.0, turn: (0.2 * step).to_radians() });
+            let out = headlock.filter(&pose(yaw, 0.0, frame), &Signals { motion: MOVING, flow, distance_cm: Some(80.0) }, &params);
+            assert!(out.roll.abs() < 0.6, "frame {frame}: the view rolled {:.2} degrees in a turn with no roll", out.roll);
+            assert!(!(20..=34).contains(&frame) || out.roll.abs() < 0.05, "frame {frame}: the view is still {:.2} degrees rolled", out.roll);
+        }
+    }
+}
+
+#[test]
+fn a_jump_shows_its_pitch_at_once_from_a_still_head_and_out_of_a_tilt() {
+    for tilt in [0.0, 1.0, 4.0] {
+        let params = HeadlockParams::new(0.5, 0.25);
+        let mut headlock = Headlock::default();
+        for frame in 0..32i64 {
+            // Held where it was for three frames, as the tracker's gate holds a jump until it is sure.
+            let before = tilt * frame.min(20) as f64;
+            let (pitch, roll) = if frame < 24 { (0.0, before) } else { (25.0, before + 40.0) };
+            let read = Pose { pitch, roll, quat: from_euler_yxz(0.0, pitch, roll), capture_ns: (frame + 1) * FRAME_NS, ..Pose::ZERO };
+            let out = headlock.filter(&read, &Signals { motion: MOVING, flow: turned(0.0), distance_cm: Some(80.0) }, &params);
+            assert!(frame != 24 || (out.pitch - pitch).abs() < 1e-9, "a tilt of {tilt} a frame: the view's pitch jumped to {:.2}, the head's to {pitch}", out.pitch);
+        }
+    }
+}
+
+#[test]
+fn roll_off_the_reading_when_the_face_stops_registering_goes_back_to_it() {
+    let params = HeadlockParams::new(0.5, 0.25);
+    let mut headlock = Headlock::default();
+    let mut step = |frame: i64, flow: Option<Flow>| headlock.filter(&pose(0.0, 0.0, frame), &Signals { motion: MOVING, flow, distance_cm: Some(80.0) }, &params).roll;
+    for frame in 0..10 {
+        step(frame, Some(Flow { dx: 0.0, dy: 0.0, log_scale: 0.0, turn: 3f64.to_radians() }));
+    }
+    let lost = step(10, None);
+    let later = (11..18).map(|f| step(f, None)).last().unwrap();
+    assert!(lost.abs() > 0.3 && later.abs() < 0.02, "the view's roll was {lost:.2} off as the face stopped registering and {later:.3} off 7 frames later");
+}
