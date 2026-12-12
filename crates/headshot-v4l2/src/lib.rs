@@ -6,13 +6,16 @@
 //! controls (exposure, gain, focus), which an app may set and this crate leaves alone.
 //!
 //! The tracker reads only brightness, so nothing is converted to colour: a raw frame's is copied
-//! out, and a Motion JPEG one's alone is decoded.
+//! out, and a Motion JPEG one's alone is decoded. An app that shows the picture too takes each
+//! frame as the camera sent it ([`Camera::read_with`]) and decodes its colour in its own time
+//! ([`Picture::nv12`]).
 //!
 //! For 64-bit little-endian Linux, whose kernel structures v4l2.rs writes out; empty elsewhere.
 //! A camera that Linux gives only through libcamera or PipeWire (some newer laptops') is not seen.
 
 #![cfg(all(target_os = "linux", target_pointer_width = "64", target_endian = "little"))]
 
+mod colour;
 mod picture;
 pub mod v4l2;
 
@@ -21,6 +24,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use colour::{Picture, Raw};
 use headshot::camera::{choose_format, Camera as Kind, Format};
 use picture::Encoding;
 use v4l2::{ioctl, Plain};
@@ -303,6 +307,7 @@ pub struct Camera {
     buffers: Vec<v4l2::Mapped>,
     fd: OwnedFd,
     encoding: Encoding,
+    pixelformat: u32,
     stride: usize,
     pub info: Info,
     pub format: Format,
@@ -362,6 +367,7 @@ impl Camera {
             buffers,
             fd,
             encoding,
+            pixelformat: pix.pixelformat,
             stride: pix.bytesperline as usize,
             info: info.clone(),
             format: Format { width: pix.width, height: pix.height, fps },
@@ -400,6 +406,13 @@ impl Camera {
     /// Waits up to `timeout` for a frame and puts the newest one waiting in `luma`, `format`'s width x
     /// height, tightly packed.
     pub fn read(&mut self, luma: &mut Vec<u8>, timeout: Duration) -> Result<Read, Error> {
+        self.read_with(luma, timeout, |_| {})
+    }
+
+    /// As [`read`](Camera::read), and shows `raw` the frame as the camera sent it, where there is a
+    /// [`Read::Frame`]. Its brightness is in `luma` by then, which the caller gets once `raw` returns:
+    /// copy the frame ([`Raw::copy_to`]) and decode it elsewhere.
+    pub fn read_with(&mut self, luma: &mut Vec<u8>, timeout: Duration, raw: impl FnOnce(Raw<'_>)) -> Result<Read, Error> {
         let mut poll = libc::pollfd { fd: self.fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
         // SAFETY: one pollfd, on a descriptor this holds open.
         match unsafe { libc::poll(&mut poll, 1, timeout.as_millis() as i32) } {
@@ -419,10 +432,14 @@ impl Camera {
             newest = newer;
         }
         let size = (self.format.width as usize, self.format.height as usize);
+        let data = self.buffers[newest.index as usize].bytes(newest.bytesused as usize);
         let got = match newest.flags & v4l2::BUF_FLAG_ERROR {
-            0 => picture::luma_of(self.encoding, self.buffers[newest.index as usize].bytes(newest.bytesused as usize), size, self.stride, luma),
+            0 => picture::luma_of(self.encoding, data, size, self.stride, luma),
             _ => Err("the driver says it arrived damaged".into()),
         };
+        if got.is_ok() {
+            raw(Raw { data, pixelformat: self.pixelformat, size, stride: self.stride });
+        }
         self.queue(newest.index)?;
         Ok(match got {
             Ok(()) => Read::Frame(Stamp {

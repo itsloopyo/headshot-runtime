@@ -8,7 +8,7 @@ use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
-const fn fourcc(name: &[u8; 4]) -> u32 {
+pub const fn fourcc(name: &[u8; 4]) -> u32 {
     u32::from_le_bytes(*name)
 }
 
@@ -60,16 +60,21 @@ fn scan_without_tables(jpeg: &[u8]) -> Option<usize> {
 }
 
 /// A JPEG's brightness, written over `luma`, which is w x h long.
-fn jpeg_luma(data: &[u8], (w, h): (usize, usize), luma: &mut [u8]) -> Result<(), String> {
+fn jpeg_luma(data: &[u8], size: (usize, usize), luma: &mut [u8]) -> Result<(), String> {
+    decode_jpeg(data, size, ColorSpace::Luma, luma)
+}
+
+/// A JPEG's pixels as `space` has them, written over `out`, which is as long as they are.
+pub fn decode_jpeg(data: &[u8], (w, h): (usize, usize), space: ColorSpace, out: &mut [u8]) -> Result<(), String> {
     let whole = scan_without_tables(data).map(|scan| [&data[..scan], &STANDARD_TABLES, &data[scan..]].concat());
     let data = whole.as_deref().unwrap_or(data);
-    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::Luma);
+    let options = DecoderOptions::default().jpeg_set_out_colorspace(space);
     let mut jpeg = JpegDecoder::new_with_options(ZCursor::new(data), options);
     jpeg.decode_headers().map_err(|e| e.to_string())?;
     if jpeg.dimensions() != Some((w, h)) {
         return Err(format!("a JPEG of {:?}, not {w}x{h}", jpeg.dimensions()));
     }
-    jpeg.decode_into(luma).map_err(|e| e.to_string())
+    jpeg.decode_into(out).map_err(|e| e.to_string())
 }
 
 /// Writes the frame in `data` over `luma`, width x height, tightly packed. `stride` is the
