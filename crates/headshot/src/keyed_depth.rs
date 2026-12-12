@@ -16,7 +16,8 @@
 //! rotations near its own, and a few are kept: looking back to where a keyframe was made
 //! returns to the depth it had there. Through a frame no keyframe registers (a blink, a
 //! word), the depth is carried from the frame before by registering the face against that
-//! frame, and a new keyframe starts from the depth carried the same way.
+//! frame, and a new keyframe starts from the depth carried the same way, or from less of that
+//! frame's change the faster the head is turning.
 //!
 //! The estimate steps whenever a reading moves its keyframe or another keyframe takes over,
 //! and on a turning head that is every few frames: a new keyframe every 4 degrees, a reading
@@ -61,6 +62,12 @@ pub const REWEIGHT: f64 = 2.0;
 /// Frames in a row a near keyframe may fail to register before the face is taken to have
 /// changed for good (a new expression, new light) and a new keyframe is made.
 pub const NEW_KEY_AFTER: u32 = 15;
+/// The least weight, in readings, a new keyframe gives the size it was carried to. On a turning
+/// head a keyframe lives a few frames and takes a reading or two. At least a
+/// whole reading's, with the last frame's registered step and half the weight carried however fast
+/// the turn, put the published depth of three recordings with ARKit's distance 7.2% off at the 90th
+/// percentile with the head turned past 20 degrees, against 6.2% now.
+const MIN_START_WEIGHT: f64 = 0.2;
 const KEYS_TRIED: usize = 2;
 const ITERATIONS: usize = 30;
 /// The share of the distance to the estimate the shown size closes a frame at 30 frames a
@@ -139,7 +146,7 @@ pub struct KeyedDepth {
     last_ln_raw: f64,
     misses: u32,
     /// Whether every frame since the last keyframe registered or made was carried by a
-    /// registration, so a new keyframe's start is as good as the last one's.
+    /// registration, so a new keyframe's start can keep some of the last one's weight.
     chain: bool,
     /// The last frame's face patch and the frame-pixel side it covers, for carrying the
     /// depth across a frame no keyframe registers.
@@ -156,7 +163,8 @@ pub struct KeyedDepth {
     /// The share of the distance to the estimate the shown size closes this frame: [`FOLD`] a
     /// 30th of a second, none for a frame captured no later than the last.
     fold: f64,
-    /// The share of this frame's registered step the shown size takes.
+    /// The share of this frame's registered step the shown size takes, and a new keyframe's
+    /// start, which keeps the same share of the weight it would have with the head not turning.
     step_share: f64,
     /// This frame's face patch.
     patch: Vec<f32>,
@@ -263,18 +271,23 @@ impl KeyedDepth {
         // A keyframe whose start was not registered all the way from the last one (the
         // first, or one after a move too fast to register) holds no information yet: the
         // first net reading sets it.
-        // A registered start is about as good as the last keyframe's size, so it keeps half
-        // that keyframe's weight, and at least one reading's: on a turning head a keyframe
-        // lives a few frames and takes a reading or two, and the floor keeps any one reading
-        // from counting for more than half (on a held-out recording, 36 depth steps past 1% without it, 8 with).
+        // With the head not turning, a registered start is about as good as the last keyframe's
+        // size, so it keeps half that keyframe's weight. The face's outline changes as it turns,
+        // which registers as a change of scale: the faster the turn, the less of this frame's
+        // registered step the start takes, and the less weight it keeps, down to
+        // [`MIN_START_WEIGHT`], as it may be missing a lean.
         let weight = match (self.chain, self.last_key) {
-            (true, Some(i)) => (0.5 * self.keys[i].weight).max(1.0),
+            (true, Some(i)) => (0.5 * self.step_share * self.keys[i].weight).max(MIN_START_WEIGHT),
             _ => 0.0,
         };
         self.chain = true;
+        let step = self.last_ln_size.map(|last| if registered { ln_size - last } else { 0.0 });
+        let ln_size = match self.last_ln_size {
+            Some(last) if registered => last + self.step_share * (ln_size - last),
+            _ => ln_size,
+        };
         let slot = self.keep(side, rotation, ln_size, weight);
         self.ln_scale = 0.0;
-        let step = self.last_ln_size.map(|last| if registered { ln_size - last } else { 0.0 });
         self.finish(ln_size, ln_raw, side, Some(slot), Source::NewKey, step)
     }
 

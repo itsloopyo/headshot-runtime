@@ -246,10 +246,10 @@ fn a_blink_at_rest_is_held_and_makes_no_keyframe() {
 fn a_new_keyframe_during_a_lean_starts_at_the_registered_size() {
     let base = texture();
     let mut rng = Rng(23);
-    let mut d = Timed::default();
+    let mut d = Timed { frame_ns: Some(1_000_000_000), ..Timed::default() };
     d.track(&frame(&base, 1.0, 0.0, &mut rng), W, H, CX, CY, SIZE, Quat::IDENTITY);
     d.measure(SIZE);
-    // The head turns past the keyframe while leaning in 4%; the net's size is 3% off. The
+    // The head turns slowly past the keyframe while leaning in 4%; the net's size is 3% off. The
     // shown size settles on the new keyframe's start.
     let s = 1.04;
     let img = frame(&base, s, 0.0, &mut rng);
@@ -410,4 +410,76 @@ fn a_keyframe_reached_through_an_unregistered_frame_takes_its_size_from_the_read
     assert_eq!(src, Source::NewKey);
     let size = d.measure(SIZE);
     assert!((size / SIZE - 1.0).abs() < 1e-4, "size {size}: the keyframe kept its wrong start");
+}
+
+#[test]
+fn a_keyframe_made_on_a_fast_turn_does_not_start_from_the_turns_false_change_of_scale() {
+    let base = texture();
+    let mut rng = Rng(59);
+    let mut d = Timed::default();
+    d.track(&frame(&base, 1.0, 0.0, &mut rng), W, H, CX, CY, SIZE, Quat::IDENTITY);
+    d.measure(SIZE);
+    // A head turning 180 degrees a second whose outline registers 1% bigger a frame, at one
+    // distance: every frame past the last keyframe's reach, and one reading, of the first.
+    let mut size = 0.0;
+    for k in 1..=8 {
+        let s = 1.01f32.powi(k);
+        let src;
+        (size, src) = d.track(&frame(&base, s, 0.0, &mut rng), W, H, CX, CY, SIZE, turned(6.0 * k as f32));
+        assert_eq!(src, Source::NewKey, "frame {k}");
+    }
+    assert!((size / SIZE - 1.0).abs() < 0.005, "the turn alone moved the size {:.2}%", 100.0 * (size / SIZE - 1.0));
+    // And the next reading counts for more than the start it was carried to.
+    d.measure(SIZE * 1.04);
+    for _ in 0..80 {
+        (size, _) = d.track(&frame(&base, 1.01f32.powi(8), 0.0, &mut rng), W, H, CX, CY, SIZE, turned(48.0));
+    }
+    assert!(size / SIZE > 1.03, "a reading 4% big moved the keyframe {:.2}%", 100.0 * (size / SIZE - 1.0));
+}
+
+#[test]
+fn a_lean_made_on_a_fast_turn_after_a_still_spell_is_soon_shown_whole() {
+    let base = texture();
+    let mut rng = Rng(61);
+    let mut d = Timed::default();
+    let still = frame(&base, 1.0, 0.0, &mut rng);
+    for k in 0..300 {
+        d.track(&still, W, H, CX, CY, SIZE, Quat::IDENTITY);
+        if k % 4 == 0 {
+            d.measure(SIZE);
+        }
+    }
+    // Four frames of a turn of 180 degrees a second, leaning in 1.3% a frame, then still, with
+    // a right reading every fourth frame.
+    let (mut s, mut size) = (1.0f32, 0.0);
+    for k in 0..34 {
+        if k < 4 {
+            s *= 1.013;
+        }
+        let img = frame(&base, s, 0.0, &mut rng);
+        (size, _) = d.track(&img, W, H, CX, CY, SIZE * s, turned(6.0 * (k + 1).min(4) as f32));
+        if k % 4 == 0 {
+            size = d.measure(SIZE * s);
+        }
+    }
+    let err = size / (SIZE * s) - 1.0;
+    assert!(err.abs() < 0.008, "a second after the turn the size was still {:.2}% off", 100.0 * err);
+}
+
+#[test]
+fn a_new_keyframe_shows_the_same_share_of_a_lean_as_a_kept_one() {
+    let base = texture();
+    let shown = |turn_deg: f32, frame_ns: i64| {
+        let mut rng = Rng(67);
+        let mut d = Timed { frame_ns: Some(frame_ns), ..Timed::default() };
+        d.track(&frame(&base, 1.0, 0.0, &mut rng), W, H, CX, CY, SIZE, Quat::IDENTITY);
+        d.measure(SIZE);
+        let (size, src) = d.track(&frame(&base, 1.04, 0.0, &mut rng), W, H, CX, CY, SIZE, turned(turn_deg));
+        ((size / SIZE).ln() / 1.04f32.ln(), src)
+    };
+    // 37.5 degrees a second, half way through the turns that take a lean's registered step:
+    // half of it goes into the new keyframe's start and half is shown, so folding moves nothing.
+    let (share, src) = shown(5.0, 133_333_333);
+    assert_eq!(src, Source::NewKey);
+    assert!((share - 0.5).abs() < 0.02, "{share:.3} of the lean shown");
 }
