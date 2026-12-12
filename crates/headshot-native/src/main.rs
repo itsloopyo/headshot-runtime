@@ -29,7 +29,7 @@ use headshot::camera_tilt::CameraTilt;
 use headshot::nets::{Landmarks, LocalizerNets, PoseNets, LOC_H, LOC_W};
 use headshot::preprocess::INPUT;
 use headshot::publisher::{camera_tilt_line, frame_line};
-use headshot::tracker::{PoseReads, DEFAULT_FOV_DEG};
+use headshot::tracker::PoseReads;
 use headshot_host::camera::{self, CameraInfo, Opened};
 use headshot_host::nets::{LaneNets, Nets};
 use headshot_host::{priority, Backend, Config, FrameReport, Out, Ready, Session};
@@ -440,7 +440,7 @@ fn run(files: Files, coreml: PathBuf) -> Result<(), String> {
     if !camera::SUPPORTED {
         return Err(format!("this build of the tracker does not open the camera on {} yet: it does on macOS and Windows", std::env::consts::OS));
     }
-    let config = Config { files, coreml, backend: Backend::from_env()?, priority: true, fov_deg: DEFAULT_FOV_DEG, pose_reads: PoseReads::default(), camera_tilt: camera_tilt_from_env()? };
+    let config = Config { files, coreml, backend: Backend::from_env()?, priority: true, fov_deg: None, pose_reads: PoseReads::default(), camera_tilt: camera_tilt_from_env()? };
     // (The process is the tracker's alone.)
     camera::raise_capture_queues();
     let (session, inbox) = headshot_host::session();

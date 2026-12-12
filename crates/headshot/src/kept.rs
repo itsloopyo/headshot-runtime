@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calibration::Centre;
+use crate::publisher::check_fov;
 
 /// A centre as the app keeps it, with the field of view its position is on. A kept centre
 /// of another version is refused, not read.
@@ -32,6 +33,16 @@ pub fn write_kept(centre: &Centre, fov_deg: f64) -> String {
 /// The centre in a kept centre, if it is of a version this tracker reads and was taken at
 /// `fov_deg`.
 pub fn read_kept(kept: &str, fov_deg: f64) -> Result<Centre, String> {
+    let (centre, kept_deg) = read_kept_at_any_fov(kept)?;
+    if kept_deg != fov_deg {
+        return Err(format!("a centre kept at a field of view of {kept_deg} degrees, given to a tracker at {fov_deg}"));
+    }
+    Ok(centre)
+}
+
+/// The centre in a kept centre, if it is of a version this tracker reads, and the field of view
+/// it was taken at, in degrees.
+pub fn read_kept_at_any_fov(kept: &str) -> Result<(Centre, f64), String> {
     let version = serde_json::from_str::<serde_json::Value>(kept)
         .map_err(|e| format!("a kept centre that is not JSON: {e}"))?
         .get("version")
@@ -44,13 +55,11 @@ pub fn read_kept(kept: &str, fov_deg: f64) -> Result<Centre, String> {
     if kept.centre.is_level() != (kept.version == KEPT_VERSION_LEVEL) {
         return Err(format!("a kept centre of version {} that is {}levelled", kept.version, if kept.centre.is_level() { "" } else { "not " }));
     }
-    if kept.fov_deg != fov_deg {
-        return Err(format!("a centre kept at a field of view of {} degrees, given to a tracker at {fov_deg}", kept.fov_deg));
-    }
+    check_fov(kept.fov_deg)?;
     if let Some(why) = kept.centre.unsound() {
         return Err(format!("a kept centre that is not one a tracker took: {why}"));
     }
-    Ok(kept.centre)
+    Ok((kept.centre, kept.fov_deg))
 }
 
 #[cfg(test)]

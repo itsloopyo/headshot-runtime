@@ -233,18 +233,18 @@ fn set(o: &Object, key: &str, v: JsValue) {
 
 #[wasm_bindgen]
 impl HeadTracker {
-    /// `fov_deg` is the camera's diagonal field of view; undefined takes opentrack's default.
+    /// `fov_deg` is the camera's diagonal field of view; undefined finds it from the camera
+    /// ([`Publisher::finding_fov`]).
     #[wasm_bindgen(constructor)]
     pub fn new(frame_nets: Nets, lane_nets: Nets, fov_deg: Option<f64>) -> Result<HeadTracker, JsError> {
         static HOOK: std::sync::Once = std::sync::Once::new();
         HOOK.call_once(|| std::panic::set_hook(Box::new(|info| console_error(&format!("headshot: {info}")))));
-        let fov_deg = fov_deg.unwrap_or(DEFAULT_FOV_DEG);
-        check_fov(fov_deg).map_err(|e| JsError::new(&e))?;
+        fov_deg.map_or(Ok(()), check_fov).map_err(|e| JsError::new(&e))?;
         Ok(HeadTracker {
-            tracker: Rc::new(RefCell::new(Tracker::new(PageNets(frame_nets), now_ns, fov_deg))),
+            tracker: Rc::new(RefCell::new(Tracker::new(PageNets(frame_nets), now_ns, fov_deg.unwrap_or(DEFAULT_FOV_DEG)))),
             lane: Rc::new(RefCell::new(Lane::new(PageNets(lane_nets), now_ns))),
             inbox: Rc::default(),
-            publisher: Rc::new(RefCell::new(Publisher::new(fov_deg))),
+            publisher: Rc::new(RefCell::new(fov_deg.map_or_else(Publisher::finding_fov, Publisher::new))),
             last: Rc::new(RefCell::new((false, None))),
             reads_asked: Rc::default(),
             tilt: Rc::default(),
@@ -373,9 +373,16 @@ impl HeadTracker {
         Ok(())
     }
 
+    /// The camera the frames come from, by its MediaStreamTrack's label: where the field of view is
+    /// found, it is the one the camera's maker lists, if the label names a camera known.
+    #[wasm_bindgen(js_name = cameraOpened)]
+    pub fn camera_opened(&self, label: &str) {
+        self.publisher.borrow_mut().camera_opened(label);
+    }
+
     /// Goes on from a centre a frame result gave as `kept` in an earlier session, from the next
     /// frame on, in place of this session's. It must have been taken at the field of view the
-    /// tracker is at.
+    /// tracker is at, unless that is found from the camera.
     #[wasm_bindgen(js_name = setCentre)]
     pub fn set_centre(&self, kept: &str) -> Result<(), JsError> {
         self.publisher.borrow_mut().give_centre(kept).map_err(|e| JsError::new(&e))
@@ -426,7 +433,8 @@ impl HeadTracker {
         let Some(measured) = w.schedule.answered(read) else { return Ok(JsValue::NULL) };
         *tilt = None;
         drop(tilt);
-        self.level(Some(measured.up));
+        *self.up.borrow_mut() = Some(measured.up);
+        self.publisher.borrow_mut().set_camera_tilt(Some(&measured));
         Ok(tilt_to_js(&measured).into())
     }
 

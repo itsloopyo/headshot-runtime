@@ -65,8 +65,7 @@ const UPRIGHT_EVERY: u32 = 4;
 /// ran from 0.9 m to over 200 and stayed there with the head level again. On eight
 /// recordings the two sizes were otherwise between 0.58 and 1.43 of each other.
 const UPRIGHT_MAX_RATIO: f32 = 1.5;
-/// opentrack's default diagonal field of view, for a camera that reports none.
-pub const DEFAULT_FOV_DEG: f64 = 56.0;
+pub use crate::camera_fov::DEFAULT_FOV_DEG;
 
 /// The tracking crop's windows, in the net's pixels from the crop's centre.
 const POSE_WINDOWS: [(i32, i32); 9] = [(0, 0), (-4, 0), (4, 0), (0, -4), (0, 4), (-4, -4), (4, -4), (-4, 4), (4, 4)];
@@ -361,6 +360,8 @@ pub struct Status {
     pub tracking: bool,
     pub frame_width: usize,
     pub frame_height: usize,
+    /// The diagonal field of view depth is recovered at, in degrees.
+    pub fov_deg: f64,
     /// The crop the next frame is read through.
     pub roi: Option<Rect>,
     /// The localizer's last box and its score.
@@ -594,9 +595,11 @@ impl<N: PoseNets> Tracker<N> {
         if self.replay.is_some() { self.capture_ns } else { (self.clock)() }
     }
 
-    /// A new field of view puts the position on another scale, so crate::steady starts afresh.
+    /// A new field of view puts the position on another scale, so crate::steady starts afresh and
+    /// the pose the jump gate holds moves to it.
     pub fn set_fov(&mut self, fov_deg: f64) {
         if fov_deg != self.fov_deg {
+            self.jump_gate.move_to_fov(self.fov_deg, fov_deg);
             self.reset_steady();
         }
         self.fov_deg = fov_deg;
@@ -666,6 +669,7 @@ impl<N: PoseNets> Tracker<N> {
             tracking: self.tracking,
             frame_width: self.w,
             frame_height: self.h,
+            fov_deg: self.fov_deg,
             roi: self.last_roi,
             localizer: self.last_loc_box,
             localizer_score: self.last_loc_score,
@@ -1501,6 +1505,56 @@ mod tests {
             };
             Ok(inputs.iter().map(read).collect())
         }
+    }
+
+    /// The pose held while the gate weighs a jump is on the new field of view, as the centre is.
+    #[test]
+    fn a_pose_held_as_the_field_of_view_changes_moves_to_it() {
+        let (net, flipped) = (quat::from_euler_yxz(12.0, -20.0, 7.0), quat::from_euler_yxz(110.0, 0.0, 0.0));
+        let tracker = |fov_deg: f64| {
+            let mut t = Tracker::new(StillHead, || 0, fov_deg);
+            (t.w, t.h) = (640, 480);
+            t.luma = vec![128; 640 * 480];
+            t
+        };
+        let seen = Face::at(130.0, 390.0, 60.0, net, net, 0.0);
+        let flip = Face::at(130.0, 390.0, 60.0, flipped, flipped, 0.0);
+        let mut t = tracker(50.0);
+        now(t.publish(&seen)).unwrap().expect("published");
+        t.set_fov(90.0);
+        let held = now(t.publish(&flip)).unwrap().expect("the pose held");
+        let at_90 = now(tracker(90.0).publish(&seen)).unwrap().expect("published");
+        assert!((held.z - at_90.z).abs() < 1e-3 && (held.x - at_90.x).abs() < 1e-3, "{held:?} {at_90:?}");
+        assert!(quat::geodesic_deg(held.quat, at_90.quat) < 0.01 && (held.yaw - at_90.yaw).abs() < 0.01 && (held.pitch - at_90.pitch).abs() < 0.01 && (held.roll - at_90.roll).abs() < 0.01, "{held:?} {at_90:?}");
+    }
+
+    /// A centre moved to another field of view is the one the tracker would have taken there.
+    #[test]
+    fn a_centre_moves_to_another_field_of_view_as_the_trackers_own_pose_does() {
+        use crate::calibration::{Calibration, Centre};
+        use crate::output::{EYE_FORWARD_CM, EYE_UP_CM};
+        let net = quat::from_euler_yxz(12.0, -20.0, 7.0);
+        let face = Face::at(130.0, 390.0, 60.0, net, net, 0.0);
+        let centre = |fov_deg: f64| -> Centre {
+            let mut t = Tracker::new(StillHead, || 0, fov_deg);
+            (t.w, t.h) = (640, 480);
+            t.luma = vec![128; 640 * 480];
+            let pose = now(t.publish(&face)).unwrap().expect("published");
+            let mut c = Calibration::new(None);
+            c.press(0);
+            c.tick(Some(&pose.eye_anchored(EYE_UP_CM, EYE_FORWARD_CM)), 0);
+            c.centre().cloned().expect("taken")
+        };
+        let numbers = |c: &Centre| -> Vec<f64> {
+            let v = serde_json::to_value(c).unwrap();
+            let quat = ["w", "x", "y", "z"].map(|k| v["mounting"][k].as_f64().unwrap());
+            v["position"].as_array().unwrap().iter().map(|p| p.as_f64().unwrap()).chain(quat).collect()
+        };
+        let off = |a: &Centre, b: &Centre| numbers(a).iter().zip(numbers(b)).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        let (narrow, wide) = (centre(50.0), centre(90.0));
+        assert!(off(&narrow, &wide) > 10.0, "the field of view moves the centre");
+        assert!(off(&narrow.at_fov(50.0, 90.0), &wide) < 1e-3, "{:?} {:?}", numbers(&narrow.at_fov(50.0, 90.0)), numbers(&wide));
+        assert!(off(&wide.at_fov(90.0, 50.0), &narrow) < 1e-3);
     }
 
     #[test]

@@ -91,12 +91,12 @@ signal source_changed(source: Source, message: String)
 				push_warning("Headshot: %s" % _session.last_error())
 				return
 		opentrack_local_only = value
-## The camera's diagonal field of view in degrees. A change takes a new centre.
-@export_range(1.0, 179.0) var fov_deg := 56.0:
+## The camera's diagonal field of view in degrees, or 0 to find it: the one the camera's maker lists, for a camera
+## the tracker knows, or else one measured with the camera's tilt a few seconds after it opens. A change takes a new centre.
+@export_range(0.0, 179.0) var fov_deg := 0.0:
 	set(value):
-		# (0 would open the session at the library's default while the centres were kept under 0.)
-		if not (value > 0.0 and value < 180.0):
-			push_warning("Headshot: a field of view of %s degrees was refused: it must be over 0 and under 180" % value)
+		if not (value >= 0.0 and value < 180.0):
+			push_warning("Headshot: a field of view of %s degrees was refused: it must be 0 or over, and under 180" % value)
 			return
 		if _session:
 			var code: int = _session.set_fov(value)

@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import init, { HeadTracker, measureCameraTilt } from '../dist/assets/headshot_wasm.js';
 import { CROP_FLOATS, POSE_READ_FLOATS } from '../dist/assets/protocol.js';
 import { TiltWatch } from '../dist/assets/tilt.js';
+import { DEFAULT_FOV_DEG } from '../dist/index.js';
 
 await init({ module_or_path: readFileSync(new URL('../dist/assets/headshot_wasm_bg.wasm', import.meta.url)) });
 
@@ -121,7 +122,25 @@ test('the tracker asks for a frame a second, one at a time, and levels the centr
   }
   assert.equal(kept.length, 1, 'the levelled centre is given out again, once');
   assert.equal(version(kept[0]), 4);
+  // (The net is sure of this camera, so the tracker takes it up whole, but for a usual webcam's small share.)
+  const fov = JSON.parse(tracker.status()).fov_deg;
+  assert.ok(Math.abs(fov - levelled.fovDeg) < 2 && fov !== DEFAULT_FOV_DEG, `${fov} of ${levelled.fovDeg}`);
+  assert.equal(JSON.parse(kept[0]).fov_deg, fov, 'the centre is moved to it');
   assert.throws(() => tracker.cameraTiltMeasured(levelled, 0), /no frame out/);
+});
+
+test('a tracker told its field of view keeps to it, and one that is not takes up the one its camera\'s maker lists', async (t) => {
+  const clock = { frame: 0, ms: 0 };
+  t.mock.method(performance, 'now', () => clock.ms);
+  const fovOf = async (given, label) => {
+    const tracker = new HeadTracker(faceNets(), faceNets(), given);
+    tracker.cameraOpened(label);
+    await step(tracker, clock);
+    return JSON.parse(tracker.status()).fov_deg;
+  };
+  assert.equal(await fovOf(undefined, 'Logitech Webcam C930e (046d:0843)'), 90);
+  assert.equal(await fovOf(undefined, 'Integrated Camera'), DEFAULT_FOV_DEG);
+  assert.equal(await fovOf(61, 'Logitech Webcam C930e (046d:0843)'), 61);
 });
 
 test('measured again from the start, the centre is unlevelled meanwhile and given out levelled again after', async (t) => {

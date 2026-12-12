@@ -5,7 +5,7 @@
 // other settings for every visit, and the centre for the rest of this one. A browser with no
 // storage, or none for this page, keeps each for as long as the page lasts.
 
-import { DEFAULT_FOV_DEG, DEFAULT_POSE_READS, DEFAULT_SMOOTHING } from '../dist/index.js';
+import { DEFAULT_POSE_READS, DEFAULT_SMOOTHING } from '../dist/index.js';
 
 function read(store, key) {
   try {
@@ -88,11 +88,11 @@ export function poseReadsControl(changed) {
   return () => pick.value;
 }
 
-// The camera's diagonal field of view in degrees, as the tracker takes it: the package's default
-// until the menu sets another.
+// The camera's diagonal field of view in degrees, as the tracker takes it: undefined, for the tracker
+// to find it, until the menu sets one.
 const FOV_KEY = 'headshot-demo-fov';
-export const cameraFov = () => remembered(FOV_KEY, DEFAULT_FOV_DEG);
-export const keepCameraFov = (fovDeg) => remember(FOV_KEY, fovDeg);
+export const cameraFov = () => remembered(FOV_KEY, undefined);
+export const keepCameraFov = (fovDeg) => remember(FOV_KEY, fovDeg ?? null);
 
 // The centre the tracker last gave, with the camera and field of view it is for: only a start
 // on both of those is given it, as the tracker refuses a centre from another field of view.

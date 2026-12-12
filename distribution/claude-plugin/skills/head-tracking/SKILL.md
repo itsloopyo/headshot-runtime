@@ -175,8 +175,8 @@ game uses the runtime's default, and gets any retuned default when it upgrades.
   is still, and follows a moving head without the lag a fixed filter adds to slow turns." Choose:
   the default; or a "Smoothing" slider in the options menu for the player, from 0 to 1 and starting
   at 0.5, which sets the `headlock` filter's amount.
-- **Field of view.** "The webcam's diagonal field of view, 56 degrees unless set. Changing it means
-  centring again." Choose: leave it (the default); or a "Camera field of view" setting in degrees
+- **Field of view.** "The tracker finds the webcam's field of view itself, unless it is set. Changing it
+  means centring again." Choose: leave it (the default); or a "Camera field of view" setting in degrees
   for the player.
 - **Camera tilt.** "The tracker measures how the webcam is tilted from its first frames, so leaning
   toward the screen moves the view forward even if the head was tipped up or down when it was

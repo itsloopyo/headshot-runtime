@@ -307,7 +307,7 @@ impl Pipeline {
     pub fn new() -> Pipeline {
         Pipeline {
             // (With the webcam trackers' default smoothing, output::WEBCAM_SMOOTHING, as the native tracker's.)
-            publisher: Publisher::new(DEFAULT_FOV_DEG),
+            publisher: Publisher::finding_fov(),
             steady: Steady::default(),
             gate: JumpGate::default(),
             registrar: None,

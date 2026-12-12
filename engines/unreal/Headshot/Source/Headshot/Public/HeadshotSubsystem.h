@@ -75,7 +75,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Headshot")
 	void SetSmoothing(const FString& Filter, float Amount);
 
-	// The camera's diagonal field of view in degrees (56 until set). A change takes a new centre.
+	// The camera's diagonal field of view in degrees, or 0 (until set) to find it: the one the camera's maker lists, for a
+	// camera the tracker knows, or else one measured with the camera's tilt a few seconds after it opens. A change takes a
+	// new centre.
 	UFUNCTION(BlueprintCallable, Category = "Headshot")
 	void SetFovDeg(float FovDeg);
 
@@ -265,7 +267,7 @@ private:
 	EHeadshotStatus Status = EHeadshotStatus::Off;
 	FString StatusMessage;
 	bool bTrackingOn = false;
-	float FovDeg = 56;
+	float FovDeg = 0;
 	// The library's own, which a new session listens on.
 	int32 OpenTrackPort = 4242;
 	bool bOpenTrackLocalOnly = false;

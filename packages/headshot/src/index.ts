@@ -51,7 +51,11 @@ export interface PrepareOptions {
    * Unset, the cores less two, from 1 to 4. Each worker is idle between frames.
    */
   cpuWorkers?: number;
-  /** The camera's diagonal field of view in degrees. Unset, opentrack's default of 56. */
+  /**
+   * The camera's diagonal field of view in degrees. Unset, the tracker finds it: the one the camera's maker lists, for
+   * the cameras it knows, or else the one it measures with the camera's tilt, a few seconds after the start. Until then,
+   * and where it cannot be measured, DEFAULT_FOV_DEG.
+   */
   fovDeg?: number;
   /** Unset, DEFAULT_SMOOTHING. */
   smoothing?: Smoothing | HoldSmoothing;
@@ -67,8 +71,8 @@ export interface PrepareOptions {
  *  after it at an afterHeadlock of 0.35. */
 export const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>> = Object.freeze({ filter: 'headlock', amount: 0.5, headlockMoves: 0.25, afterHeadlock: 0.35, afterHeadlockFilter: 'accela' });
 
-/** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
-export const DEFAULT_FOV_DEG = 56;
+/** The camera's diagonal field of view in degrees a tracker takes when it is given none and has not found it: a usual webcam's. */
+export const DEFAULT_FOV_DEG = 72;
 
 export interface StartOptions {
   /** Called after each frame the tracker reads, with the pose, or null when it published none (no head tracked). Frames it lets go to keep its pace are not reported. */
@@ -81,7 +85,7 @@ export interface StartOptions {
    */
   onCentre?: (centre: string) => void;
   /**
-   * A centre `onCentre` gave in an earlier session at the same field of view: this session
+   * A centre `onCentre` gave in an earlier session, at the same `fovDeg` where that is given: this session
    * goes on from it rather than waiting for the head to hold still, and the first pose drawn
    * from it is `recentered`. The start rejects with a CentreRefusedError a centre the tracker
    * cannot read. A later `setFov` drops it, as it drops any centre.
@@ -421,6 +425,7 @@ class Prepared implements PreparedHeadTracker {
     let poseReads = this.poseReads;
     const frames = new CameraFrames(video, send, (e) => fail(e), () => feed.stopped);
     const camera = video.srcObject instanceof MediaStream ? video.srcObject.getVideoTracks()[0] : undefined;
+    if (camera) send({ type: 'camera', label: camera.label });
     const gravity = new GravityReader(
       camera,
       (byGravity) => send({ type: 'camera-tilt', measure: true, byGravity }),

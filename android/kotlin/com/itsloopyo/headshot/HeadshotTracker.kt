@@ -205,7 +205,7 @@ class HeadshotTracker private constructor(private var handle: Long) : AutoClosea
 
     companion object {
         /** The camera's diagonal field of view the runtime takes, in degrees, until the app knows the camera's own. */
-        const val DEFAULT_FOV_DEG = 56.0
+        const val DEFAULT_FOV_DEG = 72.0
 
         /** The models the tracker reads, which the app ships and hands over as files, with their licence (headshot/LICENSE) beside them. */
         val MODELS = listOf("headshot/head-localizer.onnx", "headshot/head-landmarks.onnx", "headshot/pose-c5-int8conv.onnx")

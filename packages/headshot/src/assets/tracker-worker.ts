@@ -342,6 +342,8 @@ self.onmessage = async (e: MessageEvent<ToTracker>) => {
         return;
       case 'recenter':
         return tracker!.recenter();
+      case 'camera':
+        return tracker!.cameraOpened(m.label);
       case 'centre':
         try {
           tracker!.setCentre(m.centre);

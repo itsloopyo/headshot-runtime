@@ -36,6 +36,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::camera_fov::pose_at_fov;
+use crate::output::{EYE_FORWARD_CM, EYE_UP_CM};
 use crate::pose::Pose;
 use crate::quat::{self, Quat};
 
@@ -128,6 +130,16 @@ impl Centre {
 
     pub fn is_level(&self) -> bool {
         self.level.is_some()
+    }
+
+    /// This centre as it would have been taken with the camera's diagonal field of view at `to_deg`
+    /// and not `from_deg`, not levelled.
+    pub fn at_fov(&self, from_deg: f64, to_deg: f64) -> Centre {
+        let quat = self.mounting.inverse();
+        let [ex, ey, ez] = self.position;
+        let eyes = Pose { quat, ..Pose::ZERO }.eye_anchored(EYE_UP_CM, EYE_FORWARD_CM);
+        let head = Pose { x: ex - eyes.x, y: ey - eyes.y, z: ez - eyes.z, quat, ..Pose::ZERO };
+        Centre::at(&pose_at_fov(&head, from_deg, to_deg).eye_anchored(EYE_UP_CM, EYE_FORWARD_CM))
     }
 
     /// Why a centre read back from an app's storage is not one [`Centre::at`] could have
@@ -277,6 +289,14 @@ impl Calibration {
         let changed = next != c;
         self.centre = Some(next);
         changed
+    }
+
+    /// The camera's field of view is now taken as `to_deg` degrees and not `from_deg`: the centre
+    /// there stands, moved to where it would have been taken ([`Centre::at_fov`]). Returns whether
+    /// there is one.
+    pub fn move_to_fov(&mut self, from_deg: f64, to_deg: f64) -> bool {
+        self.centre = self.centre.take().map(|c| self.level(c.at_fov(from_deg, to_deg)));
+        self.centre.is_some()
     }
 
     pub fn camera_up(&self) -> Option<[f64; 3]> {

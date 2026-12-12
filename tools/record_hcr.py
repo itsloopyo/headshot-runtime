@@ -2,7 +2,7 @@
 # Copyright (c) 2026 itsloopyo
 """Records a webcam to an .hcr clip, the recording the replay camera (crates/headshot-host/src/camera/replay.rs) plays
 as its camera in the engine tests: big-endian "HCR1", the frame count, width and height, then per frame its capture
-time in nanoseconds (i64), the focal length in pixels at the runtime's 56 degree diagonal field of view (f64) and the
+time in nanoseconds (i64), the focal length in pixels at a 56 degree diagonal field of view, whatever the camera's (f64) and the
 luma.
 
     python -I tools/record_hcr.py "Microsoft® LifeCam Studio(TM)" out.hcr [seconds] [width] [height]

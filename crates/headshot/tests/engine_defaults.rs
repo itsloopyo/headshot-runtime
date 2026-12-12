@@ -30,26 +30,25 @@ fn the_engine_packages_and_the_readme_state_the_runtime_s_headlock_moves_and_aft
 }
 
 /// The Godot, Unity and Unreal trackers' inspector starts for the field of view and the camera's
-/// tilt are the runtime's DEFAULT_FOV_DEG and camera_tilt::MEASURED_BY_DEFAULT.
+/// tilt: one found from the camera, which 0 asks of the engine library, and camera_tilt::MEASURED_BY_DEFAULT.
 #[test]
-fn the_engine_trackers_start_at_the_runtime_s_field_of_view_and_camera_tilt() {
-    let fov = headshot::tracker::DEFAULT_FOV_DEG;
+fn the_engine_trackers_start_finding_the_field_of_view_and_at_the_runtime_s_camera_tilt() {
     let tilt = headshot::camera_tilt::MEASURED_BY_DEFAULT;
     for (file, source, copies) in [
         (
             "engines/godot/project/addons/headshot/headshot_tracker.gd",
             include_str!("../../../engines/godot/project/addons/headshot/headshot_tracker.gd"),
-            [format!("var fov_deg := {fov:.1}:"), format!("var camera_tilt := {tilt}\n")],
+            [String::from("var fov_deg := 0.0:"), format!("var camera_tilt := {tilt}\n")],
         ),
         (
             "engines/unity/com.itsloopyo.headshot/Runtime/HeadshotTracker.cs",
             include_str!("../../../engines/unity/com.itsloopyo.headshot/Runtime/HeadshotTracker.cs"),
-            [format!("float fovDeg = {fov};"), format!("public bool cameraTilt = {tilt};")],
+            [String::from("float fovDeg = 0;"), format!("public bool cameraTilt = {tilt};")],
         ),
         (
             "engines/unreal/Headshot/Source/Headshot/Public/HeadshotSubsystem.h",
             include_str!("../../../engines/unreal/Headshot/Source/Headshot/Public/HeadshotSubsystem.h"),
-            [format!("float FovDeg = {fov};"), format!("bool bCameraTilt = {tilt};")],
+            [String::from("float FovDeg = 0;"), format!("bool bCameraTilt = {tilt};")],
         ),
     ] {
         for copy in copies {

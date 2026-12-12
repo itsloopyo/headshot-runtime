@@ -56,8 +56,8 @@ namespace Itsloopyo.Headshot
         /// picture, a real camera, or a virtual one (NDI's, say) only when there is no real camera; elsewhere the system default. A change takes effect at the next <see cref="TurnOn"/>.</summary>
         [Tooltip("The camera to open, by its id; empty for the first that gives a picture (on Windows; elsewhere the system default). Takes effect at the next TurnOn.")]
         public string cameraId = "";
-        [Tooltip("The camera's diagonal field of view in degrees.")]
-        [Range(1, 179)] [SerializeField] float fovDeg = 56;
+        [Tooltip("The camera's diagonal field of view in degrees, or 0 to find it: the one the camera's maker lists, for a camera the tracker knows, or else one measured with the camera's tilt a few seconds after it opens.")]
+        [Range(0, 179)] [SerializeField] float fovDeg = 0;
         [Tooltip("The UDP port to listen on for OpenTrack while tracking is on; 0 for none.")]
         [Range(0, 65535)] [SerializeField] int opentrackPort = DefaultOpenTrackPort;
         [Tooltip("Listen for OpenTrack on this machine only (127.0.0.1), so a sender on another machine is not heard. Off: a phone on the network can send.")]
@@ -135,17 +135,16 @@ namespace Itsloopyo.Headshot
         /// <summary>The tracker's session, for what this component does not cover; null while unavailable or failed.</summary>
         public HeadshotSession Session => session;
 
-        /// <summary>The camera's diagonal field of view in degrees, over 0 and under 180, from code or the inspector. A
-        /// change takes a new centre; one out of range is refused with a warning.</summary>
+        /// <summary>The camera's diagonal field of view in degrees, under 180, or 0 (the default) to find it, from code or the
+        /// inspector. A change takes a new centre; one out of range is refused with a warning.</summary>
         public float FovDeg
         {
             get => fovDeg;
             set
             {
-                // (0 would open the session at the library's default while the centres were kept under 0.)
-                if (!(value > 0f && value < 180f))
+                if (!(value >= 0f && value < 180f))
                 {
-                    Debug.LogWarning($"Headshot: a field of view of {value} degrees was refused: it must be over 0 and under 180");
+                    Debug.LogWarning($"Headshot: a field of view of {value} degrees was refused: it must be 0 or over, and under 180");
                     return;
                 }
                 fovDeg = value;

@@ -8,8 +8,9 @@
 //! is measured as the geodesic angle between quaternions, which has no pole. Position is
 //! held with rotation, since one bad frame spoils both.
 
+use crate::camera_fov::pose_at_fov;
 use crate::pose::Pose;
-use crate::quat::{geodesic_deg, Quat};
+use crate::quat::{self, geodesic_deg, Quat};
 
 pub(crate) const JUMP_DEG: f64 = 35.0;
 const CONSISTENT_DEG: f64 = 35.0;
@@ -62,6 +63,13 @@ impl JumpGate {
         self.has_accepted = false;
         self.held_frames = 0;
         self.streak = 0;
+    }
+
+    /// Moves the accepted pose to another field of view of the camera, for a frame that holds it.
+    pub fn move_to_fov(&mut self, from_deg: f64, to_deg: f64) {
+        let moved = pose_at_fov(&self.held.pose(0), from_deg, to_deg);
+        (self.held.z, self.held.quat) = (moved.z, moved.quat);
+        (self.held.yaw, self.held.pitch, self.held.roll) = quat::to_euler_yxz(moved.quat);
     }
 
     pub fn held(&self) -> &Held {

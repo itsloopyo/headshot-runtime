@@ -88,6 +88,8 @@ export interface TrackerStatus {
   tracking: boolean;
   frame_width: number;
   frame_height: number;
+  /** The camera's diagonal field of view the tracker reads depth at, in degrees. ARKit's and Vision's status have none. */
+  fov_deg?: number;
   /** The crop the next frame is read through. */
   roi: Box | null;
   /** The localizer's last box and its score. */
@@ -136,7 +138,10 @@ export interface CameraTilt {
   rollDeg: number;
   /** Positive when the camera looks up. */
   pitchDeg: number;
-  /** The diagonal field of view it measured. The tracker does not take it up: `setFov` would, and the centre goes with it. */
+  /**
+   * The diagonal field of view measured, alone. A tracker given no `fovDeg` takes up a mean of it and a usual webcam's,
+   * by how sure the measurement is (the status's `fov_deg`), unless the camera's maker lists one.
+   */
   fovDeg: number;
   rollSdDeg: number;
   pitchSdDeg: number;

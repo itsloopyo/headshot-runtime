@@ -78,6 +78,8 @@ export type ToTracker =
   /** How far clockwise to turn each camera frame before it is read, for a browser that hands the tracker frames the camera's way up. */
   | { type: 'turn'; clockwise: Turn }
   | { type: 'recenter' }
+  /** The label of the camera the frames come from, by which a camera whose maker lists its field of view is known. */
+  | { type: 'camera'; label: string }
   /** A centre kept from an earlier session, to go on from. */
   | { type: 'centre'; centre: string }
   | { type: 'fov'; fovDeg: number }

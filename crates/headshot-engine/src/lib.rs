@@ -21,7 +21,7 @@ use headshot::fill::FrameFill;
 use headshot::pose::Pose;
 use headshot::publisher::{check_fov, check_smoothing};
 use headshot::smoothing::Engine;
-use headshot::tracker::{PoseReads, DEFAULT_FOV_DEG};
+use headshot::tracker::PoseReads;
 use headshot_host::camera::{self, CameraInfo, Opened};
 use headshot_host::{Backend, Command, Config, FrameReport, Out, Ready};
 use headshot_ort::Files;
@@ -623,8 +623,8 @@ fn config(c: &HeadshotConfig) -> Result<Config, Fail> {
         4 => PoseReads::One,
         other => return Err(arg(format!("pose_reads is {other}: it must be from 0 to 4 (HEADSHOT_POSE_READS_)"))),
     };
-    let fov_deg = if c.fov_deg == 0.0 { DEFAULT_FOV_DEG } else { c.fov_deg };
-    check_fov(fov_deg).map_err(arg)?;
+    let fov_deg = (c.fov_deg != 0.0).then_some(c.fov_deg);
+    fov_deg.map_or(Ok(()), check_fov).map_err(arg)?;
     if !matches!(c.normal_priority, 0 | 1) {
         return Err(arg(format!("normal_priority is {}: it must be 0 or 1", c.normal_priority)));
     }
@@ -1151,10 +1151,15 @@ pub unsafe extern "C" fn headshot_session_source(session: *mut Session) -> i32 {
 pub unsafe extern "C" fn headshot_session_set_fov(session: *mut Session, fov_deg: f64) -> i32 {
     call(|| {
         let session = live(session)?;
-        check_fov(fov_deg).map_err(|why| Fail(ERR_ARGUMENT, why))?;
+        let command = if fov_deg == 0.0 {
+            Command::FindFov
+        } else {
+            check_fov(fov_deg).map_err(|why| Fail(ERR_ARGUMENT, why))?;
+            Command::Fov(fov_deg)
+        };
         // (Poses on the new scale come from the next frame on: the poses drawn between frames start over with them.)
         let mut p = lock(&session.polled);
-        session.host.send(Command::Fov(fov_deg));
+        session.host.send(command);
         p.fill.restart();
         p.lock_on = 0.0;
         p.centre_going = true;

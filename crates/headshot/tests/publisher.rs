@@ -2,6 +2,7 @@
 // Copyright (c) 2026 itsloopyo
 
 use headshot::calibration::Tick;
+use headshot::camera_fov::DEFAULT_FOV_DEG;
 use headshot::camera_tilt::{self, CameraTilt};
 use headshot::headlock::Signals;
 use headshot::kept::read_kept;
@@ -223,14 +224,14 @@ fn tilted() -> CameraTilt {
 #[test]
 fn a_camera_tilt_after_the_centre_is_taken_levels_it_and_the_next_pose_carries_it_once() {
     let (mut p, kept) = centred();
-    assert!(kept.starts_with("{\"version\":1,"));
+    assert!(kept.starts_with("{\"version\":3,"));
     p.set_camera_tilt(Some(&tilted()));
     let lost = frame(&mut p, None, 2 * FRAME_NS);
     assert_eq!(lost.kept, None, "no pose, the levelled centre waits for one");
     let next = frame(&mut p, Some(&pose(10.0, 3 * FRAME_NS)), 3 * FRAME_NS);
     assert_eq!((next.tick, next.recentered), (Tick::Nothing, false), "levelling is no new centre");
     let levelled = next.kept.expect("the levelled centre to keep");
-    assert!(levelled.starts_with("{\"version\":2,"), "{levelled}");
+    assert!(levelled.starts_with("{\"version\":4,"), "{levelled}");
     assert!(next.pose.unwrap().yaw.abs() < 1e-3, "the head at the centre still reads zero");
     assert_eq!(frame(&mut p, Some(&pose(10.0, 4 * FRAME_NS)), 4 * FRAME_NS).kept, None, "carried once");
     p.set_camera_tilt(Some(&tilted()));
@@ -245,5 +246,78 @@ fn a_kept_centre_given_with_the_tilt_known_is_kept_again_levelled() {
     p.give_centre(&kept).unwrap();
     let first = frame(&mut p, Some(&pose(10.0, FRAME_NS)), FRAME_NS);
     assert!(first.recentered);
-    assert!(first.kept.expect("levelled, kept again").starts_with("{\"version\":2,"));
+    assert!(first.kept.expect("levelled, kept again").starts_with("{\"version\":4,"));
+}
+
+/// How far `fov_deg` puts the same head compared with `from_deg`.
+fn deeper(from_deg: f64, fov_deg: f64) -> f64 {
+    (from_deg.to_radians() / 2.0).tan() / (fov_deg.to_radians() / 2.0).tan()
+}
+
+#[test]
+fn a_field_of_view_measured_is_taken_up_with_the_centre_moved_to_it_and_kept_again() {
+    let mut p = Publisher::finding_fov();
+    p.recenter(FRAME_NS);
+    assert_eq!(p.begin_frame(), None, "the tracker starts at the default");
+    p.publish(Some(&pose(0.0, FRAME_NS)), Some(&STILL), DEFAULT_FOV_DEG, FRAME_NS).kept.expect("a centre taken");
+    p.set_camera_tilt(Some(&CameraTilt { fov_deg: 88.0, ..tilted() }));
+    let fov = p.begin_frame().expect("the field of view found");
+    assert!(fov > 80.0 && fov < 88.0, "{fov}");
+    assert_eq!(p.begin_frame(), None, "taken up once");
+    let head = pose(0.0, 2 * FRAME_NS);
+    let next = p.publish(Some(&Pose { z: head.z * deeper(DEFAULT_FOV_DEG, fov), ..head }), Some(&STILL), fov, 2 * FRAME_NS);
+    let at = next.pose.expect("a pose");
+    assert!([at.x, at.y, at.z, at.yaw, at.pitch, at.roll].iter().all(|v| v.abs() < 1e-3), "the head at the centre still reads zero: {at:?}");
+    assert_eq!((next.tick, next.recentered), (Tick::Nothing, false));
+    read_kept(&next.kept.expect("the moved centre to keep"), fov).expect("kept at the field of view found");
+}
+
+#[test]
+fn a_field_of_view_the_app_gives_is_not_changed_by_one_measured_until_it_is_to_be_found_again() {
+    let mut p = Publisher::new(60.0);
+    p.camera_opened("Webcam (046d:082d)");
+    p.camera_opened("Another");
+    p.set_camera_tilt(Some(&tilted()));
+    assert_eq!(p.begin_frame(), None);
+    p.find_fov();
+    let found = p.begin_frame().expect("the one measured");
+    assert!((found - 70.0).abs() < 1.0, "{found}");
+    p.ask_fov(60.0);
+    p.set_camera_tilt(Some(&CameraTilt { fov_deg: 90.0, ..tilted() }));
+    assert_eq!(p.begin_frame(), Some(60.0));
+}
+
+#[test]
+fn a_camera_its_maker_lists_is_at_its_listed_field_of_view_and_another_is_not() {
+    let mut p = Publisher::finding_fov();
+    p.camera_opened("Webcam (046d:0843)");
+    assert_eq!(p.begin_frame(), Some(90.0));
+    p.set_camera_tilt(Some(&tilted()));
+    assert_eq!(p.begin_frame(), None, "a measurement does not take a listed one's place");
+    p.camera_opened("Webcam (046d:0843)");
+    assert_eq!(p.begin_frame(), None);
+    p.camera_opened("Another");
+    assert_eq!(p.begin_frame(), Some(DEFAULT_FOV_DEG));
+}
+
+#[test]
+fn a_kept_centre_of_any_field_of_view_is_moved_to_the_one_found() {
+    let kept = kept_at(56.0);
+    let mut p = Publisher::finding_fov();
+    p.give_centre(&kept).expect("taken at another field of view");
+    p.begin_frame();
+    let head = pose(10.0, FRAME_NS);
+    let first = p.publish(Some(&Pose { z: head.z * deeper(56.0, DEFAULT_FOV_DEG), ..head }), Some(&STILL), DEFAULT_FOV_DEG, FRAME_NS);
+    let at = first.pose.expect("a pose");
+    assert!(first.recentered && [at.x, at.y, at.z, at.yaw].iter().all(|v| v.abs() < 1e-3), "{at:?}");
+    read_kept(&first.kept.expect("the moved centre to keep"), DEFAULT_FOV_DEG).unwrap();
+}
+
+#[test]
+fn a_field_of_view_found_before_one_asked_for_is_taken_up_does_not_save_the_centre() {
+    let (mut p, _) = centred();
+    p.find_fov();
+    p.camera_opened("Webcam (046d:0843)");
+    assert_eq!(p.begin_frame(), Some(90.0));
+    assert!(p.output.calibration.centre().is_none());
 }

@@ -10,9 +10,10 @@
 use serde_json::{json, Value};
 
 use crate::calibration::{Centre, Tick};
+use crate::camera_fov::{fov_from_measured, listed_fov, DEFAULT_FOV_DEG};
 use crate::camera_tilt::CameraTilt;
 use crate::headlock::Signals;
-use crate::kept::{read_kept, write_kept};
+use crate::kept::{read_kept, read_kept_at_any_fov, write_kept};
 use crate::output::Output;
 use crate::pose::Pose;
 use crate::smoothing::Engine;
@@ -117,14 +118,24 @@ pub struct Publisher {
     pub output: Output,
     /// When a recenter was asked for, until a frame takes it.
     press: Option<i64>,
-    /// A field of view asked for, taken up by the next frame, and the one last asked for.
-    fov: Option<f64>,
-    fov_asked: f64,
-    /// A kept centre given, taken up by the next frame, and whether the first pose from a new
+    /// The field of view the next frame is to be read at, when it is another, and whether the
+    /// centre stands through the change.
+    fov: Option<(f64, Centres)>,
+    /// The field of view the tracker is at, and the one it will be once `fov` is taken up.
+    fov_now: f64,
+    fov_next: f64,
+    /// The field of view is found from the camera, and not the app's.
+    finds_fov: bool,
+    /// The camera open, and the best that is known of its field of view.
+    camera: Option<String>,
+    camera_fov: f64,
+    /// Its maker lists its field of view, so no measurement takes its place.
+    listed: bool,
+    /// A kept centre given and the field of view it is on, taken up by the next frame, and whether the first pose from a new
     /// centre (given, or taken with its pose let go as too old) is yet to be published.
-    restore: Option<Centre>,
+    restore: Option<(Centre, f64)>,
     restored: bool,
-    /// The centre was levelled anew since it was last written out: the next pose's line
+    /// The centre was levelled anew, or moved to a field of view found, since it was last written out: the next pose's line
     /// carries it to keep.
     rekeep: bool,
     /// Poses let go as too old by the time they were read.
@@ -133,14 +144,35 @@ pub struct Publisher {
     fresh_pose_ns: i64,
 }
 
+/// What a new field of view does to the centre.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Centres {
+    Go,
+    Stand,
+}
+
 impl Publisher {
+    /// For a tracker at [`DEFAULT_FOV_DEG`], with the webcam trackers' smoothing, that finds the
+    /// camera's field of view: the one its maker lists ([`Publisher::camera_opened`]), or else the
+    /// one measured with its tilt ([`Publisher::set_camera_tilt`]). The centre stands as it is
+    /// found, and a kept centre may be of any field of view. [`Publisher::ask_fov`] ends that, and
+    /// [`Publisher::find_fov`] goes back to it.
+    pub fn finding_fov() -> Publisher {
+        Publisher { finds_fov: true, ..Publisher::new(DEFAULT_FOV_DEG) }
+    }
+
     /// For a tracker at `fov_deg`, with the webcam trackers' smoothing.
     pub fn new(fov_deg: f64) -> Publisher {
         Publisher {
             output: Output::webcam_default(),
             press: None,
             fov: None,
-            fov_asked: fov_deg,
+            fov_now: fov_deg,
+            fov_next: fov_deg,
+            finds_fov: false,
+            camera: None,
+            camera_fov: DEFAULT_FOV_DEG,
+            listed: false,
             restore: None,
             restored: false,
             rekeep: false,
@@ -156,11 +188,42 @@ impl Publisher {
 
     /// A field of view for the next frame on. The pose is on a new scale, so the centre goes.
     pub fn ask_fov(&mut self, fov_deg: f64) {
-        self.fov = Some(fov_deg);
-        self.fov_asked = fov_deg;
+        self.finds_fov = false;
+        self.change_fov(fov_deg, Centres::Go);
         // A kept centre is on the old scale: one not yet taken up is dropped, and the restart drops one that was.
         self.restore = None;
         self.restored = false;
+    }
+
+    /// Finds the camera's field of view again, after one asked for. The centre goes.
+    pub fn find_fov(&mut self) {
+        self.ask_fov(self.camera_fov);
+        self.finds_fov = true;
+    }
+
+    /// The camera with this id (or label, where that is what carries its USB ids) is open: a
+    /// field of view found is the one its maker lists, or the last camera's if it is the same.
+    pub fn camera_opened(&mut self, camera: &str) {
+        if self.camera.as_deref() != Some(camera) {
+            self.camera = Some(String::from(camera));
+            let listed = listed_fov(camera);
+            self.listed = listed.is_some();
+            self.found_fov(listed.map_or(DEFAULT_FOV_DEG, |l| l.fov_deg));
+        }
+    }
+
+    fn found_fov(&mut self, fov_deg: f64) {
+        self.camera_fov = fov_deg;
+        if self.finds_fov && fov_deg != self.fov_next {
+            self.change_fov(fov_deg, Centres::Stand);
+        }
+    }
+
+    fn change_fov(&mut self, fov_deg: f64, centres: Centres) {
+        // (One asked for and not yet taken up still drops the centre.)
+        let centres = if matches!(self.fov, Some((_, Centres::Go))) { Centres::Go } else { centres };
+        self.fov = Some((fov_deg, centres));
+        self.fov_next = fov_deg;
     }
 
     /// The poses come from another camera, which a centre taken on the last does not fit: it goes, and one given and not
@@ -172,17 +235,23 @@ impl Publisher {
     }
 
     /// A centre kept from an earlier session, taken up by the next frame in place of this
-    /// session's. It must have been taken at the field of view last asked for.
+    /// session's. It must have been taken at the field of view last asked for; while the field of
+    /// view is found from the camera, one of any other is moved to it.
     pub fn give_centre(&mut self, kept: &str) -> Result<(), String> {
-        self.restore = Some(read_kept(kept, self.fov_asked)?);
+        self.restore = Some(if self.finds_fov { read_kept_at_any_fov(kept)? } else { (read_kept(kept, self.fov_next)?, self.fov_next) });
         Ok(())
     }
 
     /// The camera as measured from a frame of it ([`crate::camera_tilt::measure`]), or None to
     /// take it as level again. The centre there is levelled by it, and each one taken later;
-    /// a centre changed so is written out again with the next pose, for the app to keep.
+    /// a centre changed so is written out again with the next pose, for the app to keep. The
+    /// field of view measured with it is taken up from the next frame, where it is to be found
+    /// and the camera's maker lists none.
     pub fn set_camera_tilt(&mut self, tilt: Option<&CameraTilt>) {
         self.set_camera_up(tilt.map(|t| t.up));
+        if let Some(measured) = tilt.filter(|_| !self.listed) {
+            self.found_fov(fov_from_measured(measured));
+        }
     }
 
     /// As [`Publisher::set_camera_tilt`], from the camera's up in its own axes (x right, y down,
@@ -205,18 +274,27 @@ impl Publisher {
     }
 
     /// Before a frame is read: takes up a kept centre given, and returns the field of view
-    /// asked for since the last frame, which the host puts its tracker at (the centre and the
-    /// filters have restarted for it).
+    /// asked for or found since the last frame, which the host puts its tracker at (the filters
+    /// have restarted for it, and the centre has gone, or moved for one found).
     pub fn begin_frame(&mut self) -> Option<f64> {
-        let fov = self.fov.take();
-        if fov.is_some() {
-            self.output.restart();
-        }
-        if let Some(centre) = self.restore.take() {
+        let fov = self.fov.take().map(|(fov_deg, centres)| {
+            match centres {
+                Centres::Go => self.output.restart(),
+                Centres::Stand => {
+                    self.rekeep |= self.output.calibration.move_to_fov(self.fov_now, fov_deg);
+                    self.output.restart_filters();
+                }
+            }
+            self.fov_now = fov_deg;
+            fov_deg
+        });
+        if let Some((centre, kept_deg)) = self.restore.take() {
+            let moved = kept_deg != self.fov_now;
+            let centre = if moved { centre.at_fov(kept_deg, self.fov_now) } else { centre };
             self.output.restore(centre.clone());
             self.restored = true;
             // Levelled as it was taken up: the app is given the levelled one to keep.
-            self.rekeep |= self.output.calibration.centre() != Some(&centre);
+            self.rekeep |= moved || self.output.calibration.centre() != Some(&centre);
         }
         fov
     }
@@ -260,7 +338,7 @@ impl Publisher {
         self.late_poses += 1;
         // (The first pose from a new centre, let go: the next one sent is marked in its place. A field of view asked
         // for meanwhile drops the centre at the next frame.)
-        self.restored |= published.recentered && self.fov.is_none();
+        self.restored |= published.recentered && !matches!(self.fov, Some((_, Centres::Go)));
         published.pose = None;
         true
     }

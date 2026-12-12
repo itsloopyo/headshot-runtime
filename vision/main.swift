@@ -904,7 +904,8 @@ func faceModel(_ path: String) {
 /// pipeline make of each pose held, against the truth, and what Vision's own angles say.
 func benchFace(_ path: String) {
     guard let mesh = loadMesh(path) else { tell("could not read \(path)"); exit(1) }
-    let (w, h, fov) = (1280, 720, 56.0)
+    // (The field of view the pipeline starts at.)
+    let (w, h, fov) = (1280, 720, 72.0)
     let reader = Reader()
     // Each step goes to its pose over 10 frames and holds it for 30. Truth: yaw, pitch, roll (degrees), x, y, z (mm).
     let steps: [(String, [Double])] = [

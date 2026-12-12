@@ -327,10 +327,10 @@ function restart(toPlay = false) {
 }
 // A new field of view starts the tracker again on it, with a fresh centre. (It is taken when the
 // number is settled on, not at each step on the way.)
-fovInput.value = String(fovNow);
+fovInput.value = fovNow ?? '';
 fovInput.addEventListener('change', () => {
   if (!fovInput.checkValidity()) return;
-  fovNow = fovInput.valueAsNumber;
+  fovNow = fovInput.value === '' ? undefined : fovInput.valueAsNumber;
   keepCameraFov(fovNow);
   dropCentre();
   if (tracker) restart();

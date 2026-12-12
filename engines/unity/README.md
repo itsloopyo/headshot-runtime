@@ -27,7 +27,7 @@ camera tilt net, which is not a Headshot model: it is under CC BY 4.0 (copyright
 | `trackingOn` | Open the camera when enabled. Off by default: the nets load ahead, and no camera opens until `TurnOn()`. |
 | `cameraId` | The camera to open, by its `Id`; empty for the system's choice. On Windows that is the first real camera that gives a picture, or a virtual one (NDI's, say) only when there is no real camera. Takes effect at the next `TurnOn()`. |
 | `ListCameras()`, `CamerasListed` | Asks for the cameras, each an `Id` and a `Name`, for a picker that sets `cameraId`; the event gives them, or why not. |
-| `FovDeg` | The camera's diagonal field of view. 56 by default. Changing it means a new centre. |
+| `FovDeg` | The camera's diagonal field of view. 0, the default, finds it from the camera. Changing it means a new centre. |
 | `OpenTrackPort` | The UDP port to listen on for OpenTrack while tracking is on. 4242 by default; 0 for none. |
 | `OpenTrackLocalOnly` | Listen for OpenTrack on 127.0.0.1 only, so a sender on another machine is not heard. False by default. |
 | `Source`, `SourceChanged` | Webcam, OpenTrack (a sender on this machine) or OpenTrackRemote (one on another machine), and why it changed. |
@@ -88,7 +88,7 @@ The tracker copies the models to `Application.persistentDataPath/headshot/` the 
 because ONNX Runtime reads them from disk.
 
 The centre is levelled by the camera's tilt, measured from the camera's first frames: turn
-`cameraTilt` off to skip that.
+`cameraTilt` off to skip that, and with it measuring the field of view.
 
 The `Demo` sample builds a scene in code: T turns tracking on and off, R recenters.
 

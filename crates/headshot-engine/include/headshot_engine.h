@@ -124,7 +124,7 @@ typedef struct headshot_config {
     const char *onnxruntime_path; // ONNX Runtime's shared library (1.22 or later); NULL for the one beside
                                   // this library, under Microsoft's name for it (onnxruntime.dll,
                                   // libonnxruntime.dylib, libonnxruntime.so). NULL on iOS: any other is refused
-    double fov_deg;               // the camera's diagonal field of view; 0 for 56
+    double fov_deg;               // the camera's diagonal field of view; 0 to find it (headshot_session_set_fov)
     int32_t normal_priority;      // 1 leaves the session's threads at normal priority; 0 puts them first
     int32_t pose_reads;           // HEADSHOT_POSE_READS_
     int32_t camera_tilt;          // HEADSHOT_CAMERA_TILT_
@@ -231,13 +231,18 @@ int32_t headshot_session_push_frame(headshot_session *session, const uint8_t *lu
 // followed it changes nothing and gives HEADSHOT_EVENT_RECENTER_EXTERNAL: the sender is recentred
 // in the sender.
 int32_t headshot_session_recenter(headshot_session *session);
-// The camera's diagonal field of view, over 0 and under 180 degrees. The centre goes.
+// The camera's diagonal field of view, over 0 and under 180 degrees, or 0 to find it. The centre goes.
+// Found, it is the one the camera's maker lists, for a camera whose id here carries USB ids that
+// are known (Windows and Linux), or else the one measured with the camera's tilt
+// (headshot_config.camera_tilt) a few seconds after it opens. It is 72 until then, and stays 72
+// with the tilt off or on iOS, where gravity gives the tilt and nothing is measured: set it there.
+// The centre stands as it is found, moved to it.
 int32_t headshot_session_set_fov(headshot_session *session, double fov_deg);
 // The smoothing: filter "off", "accela", "one-euro", "steady" or "headlock"; amount, headlock_moves and
 // after_headlock from 0 to 1; after_headlock_filter "one-euro", "accela" or NULL for the default.
 int32_t headshot_session_set_smoothing(headshot_session *session, const char *filter, double amount, double headlock_moves, double after_headlock, const char *after_headlock_filter);
 // A centre kept from an earlier session (headshot_session_kept), taken at the field of view set
-// now: HEADSHOT_EVENT_CENTRE_SET or HEADSHOT_EVENT_CENTRE_REFUSED.
+// now, or at any where it is found: HEADSHOT_EVENT_CENTRE_SET or HEADSHOT_EVENT_CENTRE_REFUSED.
 int32_t headshot_session_set_centre(headshot_session *session, const char *kept);
 // The centre last taken, to keep with the game's settings (per camera and field of view): its
 // length, 0 before one is taken.

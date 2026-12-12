@@ -16,7 +16,7 @@ use headshot::camera_tilt::{self, Schedule};
 use headshot::camera_tilt::CameraTilt;
 use headshot::publisher::{check_fov, let_go, Published, Publisher, NEVER_FRESH, STALE_NS};
 use headshot::smoothing::Engine;
-use headshot::tracker::{Frame, Lane, LaneAnswer, LaneJob, PoseReads, Status, Tracker, INFERENCE_TARGET_HZ};
+use headshot::tracker::{DEFAULT_FOV_DEG, Frame, Lane, LaneAnswer, LaneJob, PoseReads, Status, Tracker, INFERENCE_TARGET_HZ};
 use headshot_ort::{block_on, now_ns, Files};
 
 use crate::camera::{self, CameraInfo, Opened};
@@ -46,7 +46,9 @@ pub struct Config {
     pub backend: Backend,
     /// Whether the host's threads go before others (see [`priority`]). Only ever its own threads.
     pub priority: bool,
-    pub fov_deg: f64,
+    /// The camera's diagonal field of view in degrees; None to find it from the camera
+    /// ([`headshot::publisher::Publisher::finding_fov`]).
+    pub fov_deg: Option<f64>,
     pub pose_reads: PoseReads,
     /// Whether the camera's tilt is measured from its first frames, on a thread of its own, and
     /// the centre levelled by it ([`headshot::publisher::Publisher::set_camera_tilt`]). Needs
@@ -69,6 +71,8 @@ pub enum Command {
     Centre(String),
     /// The camera's diagonal field of view in degrees. The centre goes.
     Fov(f64),
+    /// The camera's field of view is found again, after a [`Command::Fov`]. The centre goes.
+    FindFov,
     Smoothing { filter: String, amount: f64, headlock_moves: f64, after_headlock: f64, after_headlock_filter: Option<String> },
     /// Which of the pose net's reads a tracked frame takes, from the next frame read.
     PoseReads(PoseReads),
@@ -494,6 +498,7 @@ impl Running<'_> {
                             self.publisher.drop_centre();
                             self.out.centre_dropped();
                         }
+                        self.publisher.camera_opened(&opened.info.id);
                         // (The camera may be another, or the same one moved: the centre goes back to its own view of the
                         // head until the tilt is measured anew. Not at a resume: the camera is the one paused.)
                         if self.tilt_config.is_some() && !self.tilt_off {
@@ -545,6 +550,7 @@ impl Running<'_> {
                 Ok(()) => self.publisher.ask_fov(fov_deg),
                 Err(why) => self.out.error(why),
             },
+            Command::FindFov => self.publisher.find_fov(),
             Command::Smoothing { filter, amount, headlock_moves, after_headlock, after_headlock_filter } => {
                 if let Err(why) = self.publisher.set_line_smoothing(&filter, amount, headlock_moves, after_headlock, after_headlock_filter.as_deref()) {
                     self.out.error(why);
@@ -912,11 +918,11 @@ pub fn run(config: &Config, inbox: Inbox, out: &mut dyn Out) -> Result<(), Strin
     // Each net read once before the session says it is ready.
     block_on(headshot::nets::warm(&mut frame_nets, &mut lane_nets, config.pose_reads.per_frame())).map_err(|e| e.to_string())?;
     let (jobs, answers) = start_lane(lane_nets, config.priority, lane_realtime)?;
-    let mut tracker = Tracker::new(frame_nets, now_ns, config.fov_deg);
+    let mut tracker = Tracker::new(frame_nets, now_ns, config.fov_deg.unwrap_or(DEFAULT_FOV_DEG));
     tracker.set_pose_reads(config.pose_reads);
     let mut running = Running {
         tracker,
-        publisher: Publisher::new(config.fov_deg),
+        publisher: config.fov_deg.map_or_else(Publisher::finding_fov, Publisher::new),
         intake,
         jobs,
         answers,

@@ -31,7 +31,7 @@ is under CC BY 4.0 (copyright 2024 ETH Zurich).
 | `opentrack_port` | The UDP port to listen on for OpenTrack while tracking is on. 4242 by default; 0 for none. |
 | `opentrack_local_only` | Listen for OpenTrack on 127.0.0.1 only, so a sender on another machine is not heard. Off by default. |
 | `list_cameras()` | Asks for the cameras, for a setting the player picks one from: `cameras_listed` gives them. |
-| `fov_deg` | The camera's diagonal field of view. 56 by default. |
+| `fov_deg` | The camera's diagonal field of view. 0, the default, finds it from the camera. |
 | `camera_tilt` | Measure the camera's tilt from its first frames and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) On by default; off before the node enters the tree turns it off. |
 | `keep_centre` | Save the centre in `user://headshot/centres.cfg`, per camera and field of view, and restore it when that camera opens. On by default. |
 | `lock_on_screen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
@@ -82,7 +82,7 @@ The node copies the models to `user://headshot/` the first time, because ONNX Ru
 from disk.
 
 The centre is levelled by the camera's tilt, measured from the camera's first frames: turn
-`camera_tilt` off to skip that.
+`camera_tilt` off to skip that, and with it measuring the field of view.
 
 ## OpenTrack
 

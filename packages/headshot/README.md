@@ -93,7 +93,7 @@ both are ready.
 | `backend` | `'wasm'` (the CPU), `'webgpu'` or `'native'`. Unset or `'auto'`: the native tracker if `native` is given and it starts, otherwise `'wasm'`. The exception is a phone or tablet whose browser has WebGPU: unless `cpuWorkers` is given, the tracker times `'webgpu'` and `'wasm'` at the start and keeps the faster. |
 | `native` | The app's native tracker, in an Electron app. See [In an Electron app](#in-an-electron-app). |
 | `cpuWorkers` | How many workers run the pose net on the CPU. Unset, the core count less two, from 1 to 4. |
-| `fovDeg` | The camera's diagonal field of view in degrees. Unset, 56 (`DEFAULT_FOV_DEG`). |
+| `fovDeg` | The camera's diagonal field of view in degrees. Unset, the tracker finds it: the one the camera's maker lists, for the cameras it knows, or else one measured with the camera's tilt a few seconds after the start. Until then it is 72 (`DEFAULT_FOV_DEG`), and it stays 72 where the tilt isn't measured: with `cameraTilt: false`, and on a phone or tablet whose own gravity gives the tilt. |
 | `smoothing` | See [Smoothing](#smoothing). |
 | `poseReads` | How many times the pose net reads the head in each tracked frame: `'four'` (the default), `'spread'` (six), `'all'` (19) or `'one'`. With more than one, the first read gives the head's position and size, and the rotation is the average of the others. More reads mean less noise in the rotation and more work every frame. It works in the browser and in the native tracker; a tracker with no pose net (ARKit, Vision) ignores it. |
 | `video` | A playing `<video>` of the camera. Unset, the tracker opens a camera itself and closes it at `stop()`. |
@@ -221,8 +221,8 @@ const tracker = await startHeadTracker({
 });
 ```
 
-A centre is only valid for the same camera at the same field of view. If you pass one from another
-tracker version or field of view, the start rejects with `CentreRefusedError`.
+A centre is only valid for the same camera, and for the same `fovDeg` if you give one. If you pass one
+from another tracker version or another `fovDeg`, the start rejects with `CentreRefusedError`.
 
 ### The camera's tilt
 
@@ -230,14 +230,14 @@ The tracker works out which way is up and levels the centre, so leaning toward t
 forward even if your head was tipped up or down when the centre was set. Turning your head reads as
 yaw even if the camera is pitched (a laptop lid leant back, a webcam looking down from a monitor),
 whether or not the tilt is known. `onCentre` is called again with the levelled centre. It is saved
-as version 2, which versions of the tracker from before levelling refuse. `cameraTilt: false` turns
-levelling off.
+as version 4, where one that is not levelled is version 3. `cameraTilt: false` turns
+levelling off, and with it measuring the field of view.
 
 `onCameraTilt` is called with `{ measuring: true }` when the tracker starts measuring the tilt (the
 centre is not levelled until that is done), then with the result:
 
 - from the frames: `rollDeg`, `pitchDeg` (positive when the camera looks up), `fovDeg` (the
-  diagonal field of view it measured, which the tracker does not use) and their spreads
+  diagonal field of view it measured) and their spreads
   `rollSdDeg`, `pitchSdDeg` and `logFocalSd`. In the browser also `ranOn`, `"webgpu"` or `"cpu"`,
   and, if there was a GPU and it was not used, `gpuRefused` with the reason.
 - from a phone's or tablet's gravity: `rollDeg`, `pitchDeg` and `source: "gravity"`.
@@ -482,8 +482,7 @@ skipped to keep the tracker's pace, gets none), `centre-set`, `centre-refused`, 
 `error`, `camera-tilt-measuring`, `camera-tilt`). `crates/headshot-native/src/main.rs` defines
 them. `camera-tilt-measuring` comes when the camera opens and its tilt starts being measured, and
 `camera-tilt` once it is measured, a few seconds after: `rollDeg`, `pitchDeg` (positive when the
-camera looks up), `fovDeg` (the diagonal field of view it measured, which the tracker does not use:
-send `fov` to use it, though that drops the centre) and each one's spread, `rollSdDeg`,
+camera looks up), `fovDeg` (the diagonal field of view it measured) and each one's spread, `rollSdDeg`,
 `pitchSdDeg`, `logFocalSd`. If it can't be measured the line has only `error`, and tracking goes on
 with the centre unlevelled. A `ready` line with `"cameraTilt":true` says the tilt will be measured;
 `{"type":"camera-tilt","measure":false}` turns it off (and stops a measurement already running)

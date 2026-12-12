@@ -9,6 +9,7 @@
 pub mod arkit;
 pub mod calibration;
 pub mod camera;
+pub mod camera_fov;
 pub mod camera_tilt;
 pub mod coherence;
 pub mod fill;
