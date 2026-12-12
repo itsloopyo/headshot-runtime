@@ -19,8 +19,9 @@ const RELEASE_MS = 300;
 const SPEED_MS = 40;
 /** Two poses further apart than this say nothing of the head's speed (a dropped run of frames). */
 const SPEED_GAP_MS = 250;
-/** How quickly the view eases toward the pose carried on (per second). */
-const EASE_PER_S = 18;
+/** How quickly the view eases toward the pose carried on (per second), as a critically damped spring: its speed
+ *  changes gradually, and not at once with every pose. */
+const EASE_PER_S = 30;
 /** A frame drawn this long after the last is drawn where the head is, not eased toward it. */
 const EASE_GAP_MS = 250;
 
@@ -53,6 +54,8 @@ export class FrameFill {
   /** Where the latest pose is carried on to, worked out in at() (kept, as at() runs every drawn frame). */
   private target: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
   private shown: HeadPose | null = null;
+  /** The speed the view is moving at, per millisecond. */
+  private shownSpeed: Axes = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
   private shownAt = -Infinity;
   /** A new centre came, and is yet to be drawn. */
   private centredAfresh = false;
@@ -86,7 +89,10 @@ export class FrameFill {
       this.steadied[a] += (this.speed[a] - this.steadied[a]) * averaged;
     }
     this.following = pose !== null;
-    if (!pose) return;
+    if (!pose) {
+      this.stand();
+      return;
+    }
     // A new centre is a jump in every pose to come: drawn at once, not eased across.
     if (pose.recentered) {
       this.shown = null;
@@ -113,12 +119,20 @@ export class FrameFill {
     const ahead = Math.min(Math.max(nowMs - p.captureMs, 0), PREDICT_MS);
     const target = this.target;
     for (const a of AXES) target[a] = p[a] + this.steadied[a] * this.carry[a] * ahead;
-    const k = this.shown && gap <= EASE_GAP_MS ? 1 - Math.exp((-EASE_PER_S * gap) / 1000) : 1;
+    const shown = gap <= EASE_GAP_MS ? this.shown : null;
     const s = { ...(this.shown ?? p), captureMs: p.captureMs };
+    const rate = EASE_PER_S / 1000;
+    const left = Math.exp(-rate * gap);
     for (let i = 0; i < AXES.length; i++) {
       const a = AXES[i];
-      if (!this.shown) s[a] = target[a];
-      s[a] = i >= FIRST_ANGLE ? wrap(s[a] + wrap(target[a] - s[a]) * k) : s[a] + (target[a] - s[a]) * k;
+      s[a] = target[a];
+      if (shown) {
+        const off = i >= FIRST_ANGLE ? wrap(shown[a] - target[a]) : shown[a] - target[a];
+        const pull = this.shownSpeed[a] + rate * off;
+        s[a] += (off + pull * gap) * left;
+        this.shownSpeed[a] = (this.shownSpeed[a] - rate * pull * gap) * left;
+      } else this.shownSpeed[a] = 0;
+      if (i >= FIRST_ANGLE) s[a] = wrap(s[a]);
     }
     this.shown = s;
     this.shownAt = nowMs;
@@ -136,5 +150,11 @@ export class FrameFill {
   stop(): void {
     this.latest = null;
     this.following = false;
+    this.stand();
+  }
+
+  /** The view stands still while no head is followed, so it sets off again from rest. */
+  private stand(): void {
+    for (const a of AXES) this.shownSpeed[a] = 0;
   }
 }

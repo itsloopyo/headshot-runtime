@@ -140,3 +140,60 @@ fn a_turn_read_with_noise_at_15_hz_is_drawn_steadily() {
     println!("the drawn speed is {shake:.2} degrees a second off a steady turn's");
     assert!(shake < 2.7, "the drawn speed is {shake} degrees a second off a steady turn's, more than 2.7");
 }
+
+/// When the view was eased by a share of what was left (18 per second), a head rolling fast was drawn with its speed
+/// jumping by 23 degrees a second at a pose.
+#[test]
+fn a_fast_roll_is_drawn_without_a_jerk_at_each_pose() {
+    let roll_at = |ms: i64| 30.0 * (ms as f64 / 1000.0 * 4.0).sin();
+    let mut fill = FrameFill::new();
+    let mut drawn = Vec::new();
+    for now in 0..6000_i64 {
+        if now >= 20 && (now - 20) % 33 == 0 {
+            let p = Pose { x: 0.0, y: 0.0, z: 0.0, yaw: 0.0, pitch: 0.0, roll: roll_at(now - 20), quat: Quat::IDENTITY, capture_ns: (now - 20) * 1_000_000 };
+            fill.take(Some(&p), false);
+        }
+        if now >= 20 && now % 8 == 0 {
+            drawn.push(fill.at(now * 1_000_000).expect("a head is followed").pose.roll);
+        }
+    }
+    let speeds: Vec<f64> = drawn[100..].windows(2).map(|w| (w[1] - w[0]) / 0.008).collect();
+    let jerk = speeds.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max);
+    println!("the drawn speed changes by {jerk:.1} degrees a second from one draw to the next at most");
+    assert!(jerk < 12.0, "the drawn speed changed by {jerk} degrees a second from one draw to the next");
+}
+
+/// A view that stood still while the head was lost does not go on at the speed it had before.
+#[test]
+fn a_head_found_again_is_eased_to_from_a_standing_view() {
+    for (stopped, drawn_while_lost) in [(false, true), (false, false), (true, true), (true, false)] {
+        let drawn_off = found_again(stopped, drawn_while_lost);
+        assert!(drawn_off < 1e-9, "stopped {stopped}, drawn while lost {drawn_while_lost}: the view went {drawn_off} degrees off the head");
+    }
+}
+
+/// How far the view goes off a still head found where the view stood, after a turn.
+fn found_again(stopped: bool, drawn_while_lost: bool) -> f64 {
+    let mut fill = FrameFill::new();
+    let turn = |ms: i64| Pose { x: 0.0, y: 0.0, z: 0.0, yaw: 100.0 * ms as f64 / 1000.0, pitch: 0.0, roll: 0.0, quat: Quat::IDENTITY, capture_ns: ms * 1_000_000 };
+    let mut last = 0.0;
+    for now in 0..500_i64 {
+        if now % 33 == 0 {
+            fill.take(Some(&turn(now)), false);
+        }
+        if now % 8 == 0 {
+            last = fill.at(now * 1_000_000).expect("a head is followed").pose.yaw;
+        }
+    }
+    if stopped {
+        fill.stop();
+    } else {
+        fill.take(None, false);
+    }
+    if drawn_while_lost {
+        assert!(fill.at(504_000_000).is_none());
+    }
+    let found = Pose { yaw: last, capture_ns: 510_000_000, ..turn(0) };
+    fill.take(Some(&found), false);
+    (64..90).map(|i| (fill.at(i * 8_000_000).expect("the head is found").pose.yaw - last).abs()).fold(0.0, f64::max)
+}
