@@ -107,3 +107,16 @@ export const dropCentre = () => write(session, CENTRE_KEY, null);
 // A setting this browser keeps for every visit.
 export const remembered = (key, fallback) => read(local, key) ?? fallback;
 export const remember = (key, value) => write(local, key, value);
+
+// Whether the tracker the page loaded (null once a start has taken it) can start on this field of view.
+export const startableOn = (prepared, fovDeg) => prepared !== null && prepared.fovDeg === fovDeg && prepared.tracker.startable;
+
+// What the menu says of the last run's trail, or '' where the run ended in the page's sight: an error
+// was on the menu when it happened, so a refresh does not bring it back.
+export function toldLastRun(run) {
+  if (!run || run.ended) return '';
+  const last = run.seconds.at(-1);
+  if (!last) return `The last run ended unexpectedly ${run.backend ? 'before its first second was kept' : 'while the tracker was loading'}, ${Math.round((run.at - run.from) / 1000)} s after Start was pressed.`;
+  const at = run.seconds.map((x) => `${x.t} s ${x.doing}, ${x.tracking ? 'tracking' : 'no head'}, ${x.hz} Hz, pose ${x.poseMs} ms, head ${x.head ?? '-'} px, ${x.frame}, screen ${x.screen ?? '?'} deg${x.tilt ? `, ${x.tilt}` : ''}`);
+  return `The last run (${run.backend}) ended unexpectedly about ${last.t + 1} s after Start was pressed. Its last seconds:\n${at.join('\n')}`;
+}

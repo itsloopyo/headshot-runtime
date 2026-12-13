@@ -16,7 +16,7 @@
 
 import { CentreRefusedError, listCameras, lockOn, prepareHeadTracker } from '../dist/index.js';
 import { createRenderer, disposeScene } from './gfx.js';
-import { cameraFov, dropCentre, keepCameraFov, keepCentre, keptCentre, poseReadsControl, remember, remembered, smoothingControls } from './shared.js';
+import { cameraFov, dropCentre, keepCameraFov, keepCentre, keptCentre, poseReadsControl, remember, remembered, smoothingControls, startableOn, toldLastRun } from './shared.js';
 
 const DEG = Math.PI / 180;
 const params = new URLSearchParams(location.search);
@@ -124,7 +124,7 @@ async function showCameras() {
 }
 
 function stopped(message) {
-  trailEnded(message);
+  trailEnded();
   tracker = null;
   starting = false;
   run++;
@@ -152,9 +152,9 @@ function failed(e) {
 
 // Safari on a phone reloads a page whose process it ended, and says nothing of why. What a run
 // was doing each second is kept in this browser until it is stopped or the page is left, so a
-// run that ended neither way, or ended on an error, is told on the menu once when the page comes
-// back. A run holds a lock named for the trail while it goes on, which the browser lets go with
-// the page's process, so a trail whose lock is held is another tab's run, and is left alone.
+// run that ended neither way is told on the menu once when the page comes back. A run holds a lock
+// named for the trail while it goes on, which the browser lets go with the page's process, so a
+// trail whose lock is held is another tab's run, and is left alone.
 const TRAIL = 'headshot-demo-trail';
 const SECONDS_KEPT = 8;
 let trail = null, letTrailGo = null;
@@ -167,10 +167,9 @@ function trailBegun() {
   const mine = trail;
   navigator.locks?.request(TRAIL, () => new Promise((done) => (trail === mine && !mine.ended ? (letTrailGo = done) : done())));
 }
-function trailEnded(error) {
+function trailEnded() {
   if (!trail || trail.ended) return;
   trail.ended = true;
-  if (error) trail.error = error;
   keepTrail();
   letTrailGo?.();
   letTrailGo = null;
@@ -196,18 +195,9 @@ setInterval(trailSecond, 1000);
 addEventListener('pagehide', () => trailEnded());
 const lastRun = remembered(TRAIL, null);
 window.headshotDemo.lastRun = lastRun;
-function toldLastRun() {
-  if (!lastRun || (lastRun.ended && !lastRun.error)) return '';
-  remember(TRAIL, null);
-  const how = lastRun.error ? 'stopped on an error' : 'ended unexpectedly';
-  const why = lastRun.error ? ` (${lastRun.error})` : '';
-  const last = lastRun.seconds.at(-1);
-  if (!last) return `The last run ${how} ${lastRun.backend ? 'before its first second was kept' : 'while the tracker was loading'}, ${Math.round((lastRun.at - lastRun.from) / 1000)} s after Start was pressed${why}.`;
-  const at = lastRun.seconds.map((x) => `${x.t} s ${x.doing}, ${x.tracking ? 'tracking' : 'no head'}, ${x.hz} Hz, pose ${x.poseMs} ms, head ${x.head ?? '-'} px, ${x.frame}, screen ${x.screen ?? '?'} deg${x.tilt ? `, ${x.tilt}` : ''}`);
-  return `The last run (${lastRun.backend}) ${how} about ${last.t + 1} s after Start was pressed${why}. Its last seconds:\n${at.join('\n')}`;
-}
 function tellLastRun() {
-  lastRunOut.textContent = toldLastRun();
+  lastRunOut.textContent = toldLastRun(lastRun);
+  if (lastRunOut.textContent) remember(TRAIL, null);
   lastRunOut.hidden = !lastRunOut.textContent;
 }
 // (A browser with no locks has no other tab's run to tell apart: pages without a secure context have neither locks nor a camera.)
@@ -247,7 +237,7 @@ function dropPrepared() {
 }
 // The tracker the page loaded, if it is there and made for this field of view, or a new one.
 async function loadedTracker(fovDeg) {
-  if (prepared?.fovDeg !== fovDeg || !prepared.tracker.startable) dropPrepared();
+  if (!startableOn(prepared, fovDeg)) dropPrepared();
   const ready = prepared?.tracker;
   prepared = null;
   return ready ?? prepareHeadTracker(trackerOptions(fovDeg));
