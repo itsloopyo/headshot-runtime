@@ -23,11 +23,11 @@ TERMS
 "The models" are the model files published with this licence in the
 models/headshot folder of https://github.com/itsloopyo/headshot-runtime,
 and every copy, conversion and modified or derivative version of them,
-whatever its format, precision, batch size or file name. The Headshot
-Runtime source code is licensed separately, under the MIT licence. By
-using, copying, modifying or distributing the models you accept these
-terms. If you do not accept them, you have no permission to do any of
-that.
+whatever its format, precision, batch size or file name. The
+headshot-runtime source code is licensed separately, under the MIT
+licence. By using, copying, modifying or distributing the models you
+accept these terms. If you do not accept them, you have no permission to
+do any of that.
 
 1. itsloopyo, the copyright holder, grants you a worldwide, perpetual,
    non-exclusive, royalty-free licence to use, copy, modify and
@@ -112,8 +112,8 @@ that.
       university is not a business just because students pay fees, or a
       public body just because the state runs or funds it. Donations,
       grants and public funding do not by themselves make anything
-      commercial. Nor does passing on the models, alone or with the
-      Headshot Runtime, free to anyone, under this licence, whoever
+      commercial. Nor does passing on the models, alone or with
+      headshot-runtime, free to anyone, under this licence, whoever
       does it.
 
    f. "Another model" in clause 2(b) is any model that does not start
