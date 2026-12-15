@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { drawn, mesh, seeded } from './gfx.js';
+import { drawn, mergeStill, mesh, seeded } from './gfx.js';
 import { GUN_BACK, MUZZLE, SIGHTS_DROP } from './gun.js';
 
 const SIGHT_Z = -0.47, SIGHT_Y = -SIGHTS_DROP;
@@ -137,6 +137,8 @@ export function createGun() {
   ball([-0.036, -0.016, -0.662], 0.008, pad, [0.6, 1.2, 1.2]);
   limb([-0.015, -0.055, -0.63], [-0.045, -0.095, -0.585], 0.026, 0.031, glove);
   limb([-0.04, -0.088, -0.595], [-0.24, -0.4, -0.22], 0.037, 0.062, sleeve);
+
+  mergeStill(gun);
 
   // The dot hangs on the glass where the line from the eye along the aim meets it, as a real red
   // dot's does, so it marks where the round goes from wherever in the glass it is seen.

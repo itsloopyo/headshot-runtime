@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // A phone or a tablet: less memory and a slower card, so smaller shadow maps and fewer pixels.
 export const HANDHELD = matchMedia('(pointer: coarse)').matches;
@@ -121,7 +122,11 @@ export function loader(renderer, folder) {
       root.add(scene);
       root.userData.size = bounds.getSize(new THREE.Vector3());
       root.traverse((o) => {
-        if (o.isMesh) o.castShadow = o.receiveShadow = true;
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        // (Glass that bends what is behind it has three.js draw the whole scene a second time for it, every frame. It is
+        // only see-through here.)
+        if (o.material.transmission) o.material.transmission = 0;
       });
       return root;
     },
@@ -136,8 +141,12 @@ export function loader(renderer, folder) {
       const pmrem = new THREE.PMREMGenerator(renderer);
       scene.userData.light = pmrem.fromEquirectangular(light);
       scene.environment = scene.userData.light.texture;
-      const ball = mesh(new THREE.SphereGeometry(100, 64, 32).scale(1, 1, -1), new THREE.MeshBasicMaterial({ map: seen, side: THREE.DoubleSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false }), scene, { cast: false, receive: false });
-      ball.renderOrder = -1;
+      const ball = mesh(new THREE.SphereGeometry(100, 64, 32).scale(1, 1, -1), new THREE.MeshBasicMaterial({ map: seen, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }), scene, { cast: false, receive: false });
+      // (Drawn after all that is solid, as if it were as far off as can be, so that none of it is drawn and then covered.)
+      ball.material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w;');
+      };
+      ball.renderOrder = 2;
       ball.frustumCulled = false;
       ball.onBeforeRender = (_renderer, _scene, camera) => ball.matrixWorld.copyPosition(camera.matrixWorld);
       light.dispose();
@@ -177,6 +186,45 @@ export function mesh(geometry, material, parent, { cast = true, receive = true }
   m.receiveShadow = receive;
   parent?.add(m);
   return m;
+}
+
+// Puts the solid meshes under `root` that share a material into one mesh each, so that what never moves takes a draw
+// call for each material and not for each thing. What is under `moving` is left alone, and so are instances and
+// what is see-through, which is sorted by distance.
+export function mergeStill(root, moving = []) {
+  const groups = new Map(), toRoot = new THREE.Matrix4(), apart = new Set(moving);
+  root.updateMatrixWorld(true);
+  toRoot.copy(root.matrixWorld).invert();
+  const visit = (o) => {
+    if (apart.has(o)) return;
+    o.children.forEach(visit);
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.material.transparent || !o.visible || o.renderOrder) return;
+    const g = o.geometry, key = [o.material.uuid, o.castShadow, o.receiveShadow, !!g.index, ...Object.keys(g.attributes).sort()].join();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(o);
+  };
+  visit(root);
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2) continue;
+    const pieces = meshes.map((o) => {
+      const g = new THREE.BufferGeometry();
+      // (Models keep their numbers packed as whole ones, which cannot be moved to another place.)
+      for (const [name, from] of Object.entries(o.geometry.attributes)) {
+        const to = new Float32Array(from.count * from.itemSize);
+        for (let i = 0; i < from.count; i++) for (let k = 0; k < from.itemSize; k++) to[i * from.itemSize + k] = from.getComponent(i, k);
+        g.setAttribute(name, new THREE.BufferAttribute(to, from.itemSize));
+      }
+      if (o.geometry.index) g.setIndex(o.geometry.index);
+      return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, o.matrixWorld));
+    });
+    const { material, castShadow: cast, receiveShadow: receive } = meshes[0];
+    mesh(mergeGeometries(pieces), material, root, { cast, receive });
+    for (const o of meshes) {
+      // (What hangs from it and is not of this lot stays where it was.)
+      for (const child of [...o.children]) if (!meshes.includes(child)) root.attach(child);
+      o.removeFromParent();
+    }
+  }
 }
 
 // A picture drawn by `draw(context, width, height)`.

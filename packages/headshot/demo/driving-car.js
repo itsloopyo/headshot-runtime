@@ -6,12 +6,14 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { HANDHELD, drawn, loader, mesh } from './gfx.js';
+import { HANDHELD, drawn, loader, mergeStill, mesh } from './gfx.js';
 import { ROAD } from './driving-world.js';
 
 // The driver's eye with the head at its centre.
 export const SEAT = new THREE.Vector3(-0.36, 1.18, 0.12);
 const WHEEL = [-0.36, 0.875, -0.34];
+// The layer of the windscreen, which is drawn after the world it is in front of.
+export const GLASS = 1;
 const TOP_SPEED = 200, TOP_REVS = 8;
 // Where a dial's needle points at nothing and at full, from straight up and + anticlockwise.
 const DIAL = [2.2, -2.2];
@@ -85,6 +87,7 @@ export async function createCar(renderer) {
   }
 
   // The dials.
+  const needles = [];
   function dial(x, radius, top, step, words, red) {
     const g = new THREE.Group();
     g.position.set(x, 0.878, -0.59);
@@ -119,6 +122,7 @@ export async function createCar(renderer) {
     mesh(new THREE.PlaneGeometry(0.0032, radius * 0.95).translate(0, radius * 0.36, 0), new THREE.MeshBasicMaterial({ color: 0xff5a26 }), needle, { cast: false, receive: false });
     mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.006, 20).rotateX(Math.PI / 2), plastic, needle, { cast: false });
     g.add(needle);
+    needles.push(needle);
     return (v) => (needle.rotation.z = DIAL[0] + (DIAL[1] - DIAL[0]) * Math.min(Math.max(v / top, 0), 1));
   }
   const speedometer = dial(-0.437, 0.062, TOP_SPEED, 40, 'km/h', 1e9), revCounter = dial(-0.283, 0.062, TOP_REVS, 1, 'x1000 rpm', 6.5);
@@ -219,6 +223,7 @@ export async function createCar(renderer) {
   glass.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.74, 0.9, -1.02, 0.74, 0.9, -1.02, 0.6, 1.41, -0.32, -0.6, 1.41, -0.32], 3));
   glass.geometry.setIndex([0, 1, 2, 0, 2, 3]);
   glass.geometry.computeVertexNormals();
+  glass.layers.set(GLASS);
   car.add(glass);
 
   // The mirrors. Each shows what the eye would see in a real one: the world drawn from the eye's
@@ -258,12 +263,21 @@ export async function createCar(renderer) {
   bar([-0.78, 0.9, -0.64], [-0.88, 0.93, -0.64], 0.03, 0.03, paint, 0.01);
   bar([0.78, 0.9, -0.785], [0.9, 0.93, -0.765], 0.03, 0.03, paint, 0.01);
 
+  mergeStill(car, [wheel, here, ...needles]);
+
   const back = new THREE.PerspectiveCamera(), eye = new THREE.Vector3(), seen = new THREE.Frustum(), clip = new THREE.Matrix4(), round = new THREE.Sphere(), about = new THREE.Matrix4().makeRotationY(Math.PI);
   back.matrixAutoUpdate = false;
   return {
     car,
     dispose() {
       for (const m of mirrors) m.target.dispose();
+    },
+    // Makes the shaders the mirrors draw `scene` with, which are not those of the view ahead.
+    compile(scene) {
+      renderer.setRenderTarget(mirrors[0].target);
+      const made = renderer.compileAsync(scene, back);
+      renderer.setRenderTarget(null);
+      return made;
     },
     // `steer` is how far the wheel is turned, + to the right, in radians.
     show({ speed, revs, steer, x, z }) {

@@ -58,16 +58,28 @@ function groundMesh(maps) {
         varying float vVerge;
         varying vec3 vAt, vFace;
         vec3 sides;
+        // (A picture that adds nothing here is not read, as a small graphics card has no time for fifteen to a
+        // pixel. What is read inside a branch is told how fast the ground goes by, as it cannot work that out.)
+        vec3 goesX, goesY;
         vec3 onSides(sampler2D t, float size) {
-          return texture2D(t, vAt.zy / size).rgb * sides.x + texture2D(t, vAt.xz / size).rgb * sides.y + texture2D(t, vAt.xy / size).rgb * sides.z;
+          vec3 sum = vec3(0.0);
+          if (sides.x > 0.01) sum += textureGrad(t, vAt.zy / size, goesX.zy / size, goesY.zy / size).rgb * sides.x;
+          if (sides.y > 0.01) sum += textureGrad(t, vAt.xz / size, goesX.xz / size, goesY.xz / size).rgb * sides.y;
+          if (sides.z > 0.01) sum += textureGrad(t, vAt.xy / size, goesX.xy / size, goesY.xy / size).rgb * sides.z;
+          return sum;
         }
-        float rocky;`)
+        float rocky, away;`)
       .replace('#include <map_fragment>', `
         vec3 face = normalize(vFace);
         sides = pow(abs(face), vec3(4.0));
         sides /= sides.x + sides.y + sides.z;
-        float away = length(vAt - cameraPosition), steep = 1.0 - face.y;
-        vec3 wide = texture2D(meadow, vAt.xz / 64.0).rgb, stone = mix(onSides(rock, 9.0), onSides(rock, 70.0), 0.35 + 0.4 * smoothstep(60.0, 500.0, away));
+        goesX = dFdx(vAt);
+        goesY = dFdy(vAt);
+        away = length(vAt - cameraPosition);
+        float steep = 1.0 - face.y;
+        vec3 wide = texture2D(meadow, vAt.xz / 64.0).rgb, stone = vec3(0.35);
+        // (Flatter than this, and lower, there is neither rock nor snow whatever the pictures hold.)
+        if (steep > 0.1 || vAt.y > 90.0) stone = mix(onSides(rock, 9.0), onSides(rock, 70.0), 0.35 + 0.4 * smoothstep(60.0, 500.0, away));
         vec3 turf = mix(texture2D(grass, vAt.xz / 3.1).rgb, wide, 0.3 + 0.6 * smoothstep(15.0, 160.0, away)) * (0.75 + 1.1 * texture2D(meadow, vAt.zx / 310.0).g);
         turf = mix(vec3(dot(turf, vec3(0.33))), turf, 0.8) * vec3(1.0, 1.42, 0.62);
         stone = mix(vec3(dot(stone, vec3(0.33))), stone, 0.5) * 0.92;
@@ -75,19 +87,31 @@ function groundMesh(maps) {
         rocky = max(rocky, smoothstep(210.0, 330.0, vAt.y + wide.g * 120.0) * 0.85);
         vec3 ground = mix(turf, stone, rocky);
         float white = smoothstep(250.0, 360.0, vAt.y + stone.r * 90.0) * smoothstep(0.68, 0.42, steep + (stone.r - 0.35) * 0.4);
-        ground = mix(ground, texture2D(snow, vAt.xz / 12.0).rgb * vec3(0.95, 0.97, 1.0), white);
-        ground = mix(ground, texture2D(rock, vAt.xz / 2.2).rgb * vec3(1.05, 0.98, 0.88), smoothstep(0.35, 0.8, vVerge + (wide.g - 0.4) * 0.5));
+        if (white > 0.0) ground = mix(ground, textureGrad(snow, vAt.xz / 12.0, goesX.xz / 12.0, goesY.xz / 12.0).rgb * vec3(0.95, 0.97, 1.0), white);
+        float bare = smoothstep(0.35, 0.8, vVerge + (wide.g - 0.4) * 0.5);
+        if (bare > 0.0) ground = mix(ground, textureGrad(rock, vAt.xz / 2.2, goesX.xz / 2.2, goesY.xz / 2.2).rgb * vec3(1.05, 0.98, 0.88), bare);
         ground *= mix(0.55, 1.0, smoothstep(0.0, 2.5, vAt.y));
         diffuseColor.rgb *= ground;
         rocky *= 1.0 - white;`)
       .replace('#include <normal_fragment_maps>', `
-        vec3 bx = texture2D(rockBumps, vAt.zy / 9.0).xyz * 2.0 - 1.0, by = texture2D(rockBumps, vAt.xz / 9.0).xyz * 2.0 - 1.0, bz = texture2D(rockBumps, vAt.xy / 9.0).xyz * 2.0 - 1.0;
-        vec3 bent = vec3(0.0, bx.y, bx.x) * sides.x + vec3(by.x, 0.0, by.y) * sides.y + vec3(bz.x, bz.y, 0.0) * sides.z;
-        vec3 blades = texture2D(grassBumps, vAt.xz / 3.1).xyz * 2.0 - 1.0;
-        bent = mix(vec3(blades.x, 0.0, blades.y) * 0.7, bent * 0.85, rocky) * smoothstep(700.0, 40.0, away);
+        vec3 bent = vec3(0.0);
+        float bumpy = smoothstep(700.0, 40.0, away);
+        if (bumpy > 0.0) {
+          if (rocky > 0.0) {
+            if (sides.x > 0.01) bent.zy += (textureGrad(rockBumps, vAt.zy / 9.0, goesX.zy / 9.0, goesY.zy / 9.0).xy * 2.0 - 1.0) * sides.x;
+            if (sides.y > 0.01) bent.xz += (textureGrad(rockBumps, vAt.xz / 9.0, goesX.xz / 9.0, goesY.xz / 9.0).xy * 2.0 - 1.0) * sides.y;
+            if (sides.z > 0.01) bent.xy += (textureGrad(rockBumps, vAt.xy / 9.0, goesX.xy / 9.0, goesY.xy / 9.0).xy * 2.0 - 1.0) * sides.z;
+            bent *= 0.85 * rocky;
+          }
+          if (rocky < 1.0) bent.xz += (textureGrad(grassBumps, vAt.xz / 3.1, goesX.xz / 3.1, goesY.xz / 3.1).xy * 2.0 - 1.0) * 0.7 * (1.0 - rocky);
+          bent *= bumpy;
+        }
         normal = normalize((viewMatrix * vec4(normalize(face + bent), 0.0)).xyz);`);
   };
-  return mesh(g, m, null, { cast: false });
+  const ground = mesh(g, m, null, { cast: false });
+  // (After the firs and the road, so that what they hide of it is not shaded.)
+  ground.renderOrder = 1;
+  return ground;
 }
 
 // A strip along the road through `profile`, [off, up] pairs from left to right (or from the top
@@ -311,18 +335,21 @@ export async function createMountain(renderer) {
     }
   }
 
-  const texel = 110 / sun.shadow.mapSize.x, across = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), upward = SUN.clone().cross(across);
+  const texel = 110 / sun.shadow.mapSize.x, across = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), upward = SUN.clone().cross(across), middle = new THREE.Vector3(Infinity), wanted = new THREE.Vector3();
   return {
     scene,
-    // Moves the shadows to be round `at`, looking along `ahead`, and the water on to `time`. (The
-    // shadows move by whole texels, so that their edges do not crawl.)
+    // Moves the shadows to be round `at`, looking along `ahead`, and the water on to `time`. (Nothing
+    // that casts a shadow moves, so they are drawn again only once they are some way off the middle. They
+    // move by whole texels, so that their edges do not crawl.)
     follow(at, ahead, time) {
-      const t = sun.target.position.copy(at).addScaledVector(ahead, 38);
-      for (const axis of [across, upward]) t.addScaledVector(axis, -(t.dot(axis) % texel));
-      sun.position.copy(t).addScaledVector(SUN, 220);
-      // (Once a frame, for the mirror and the view ahead.)
-      sun.shadow.needsUpdate = true;
       water.offset.set(time * 0.012, time * 0.02);
+      const t = wanted.copy(at).addScaledVector(ahead, 38);
+      if (t.distanceTo(middle) < 4) return;
+      middle.copy(t);
+      for (const axis of [across, upward]) t.addScaledVector(axis, -(t.dot(axis) % texel));
+      sun.target.position.copy(t);
+      sun.position.copy(t).addScaledVector(SUN, 220);
+      sun.shadow.needsUpdate = true;
     },
   };
 }

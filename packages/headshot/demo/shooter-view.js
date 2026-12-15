@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { HANDHELD, disposeScene, drawn, firMaterial, glowPicture, loader, mesh, metreBox, metreUv, seeded, skyDirection } from './gfx.js';
+import { HANDHELD, disposeScene, drawn, firMaterial, glowPicture, loader, mergeStill, mesh, metreBox, metreUv, seeded, skyDirection } from './gfx.js';
 import { MUZZLE, NEAR } from './gun.js';
 import { createGun } from './shooter-gun.js';
 import { BOXES, TARGET_BODY, TARGET_HEAD, TARGET_HEIGHT } from './world.js';
@@ -52,7 +52,8 @@ export async function createView(renderer) {
 
   // The ground, with large soft patches of wear over it, so that it does not seem to repeat, and
   // tyre tracks.
-  mesh(metreUv(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2)), ground, scene, { cast: false });
+  // (After what stands on it, so that what is hidden of it is not shaded.)
+  mesh(metreUv(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2)), ground, scene, { cast: false }).renderOrder = 1;
   const flat = (w, d, material, y, x = 0, z = 0) => {
     const m = mesh(new THREE.PlaneGeometry(w, d), material, scene, { cast: false });
     m.rotation.x = -Math.PI / 2;
@@ -170,15 +171,23 @@ export async function createView(renderer) {
   }
 
   // A shipping container, its long way along x and its doors at the +x end.
+  const skins = new Map(), rods = new THREE.MeshStandardMaterial({ color: 0x9a9a94, roughness: 0.45, metalness: 0.8 });
+  function paints(colour) {
+    if (!skins.has(colour)) {
+      const skin = steel.clone();
+      skin.color.set(colour);
+      skin.metalness = 0.3;
+      skin.normalScale.setScalar(1.4);
+      skins.set(colour, { skin, frame: new THREE.MeshStandardMaterial({ color: new THREE.Color(colour).multiplyScalar(0.85), roughness: 0.6, metalness: 0.2 }) });
+    }
+    return skins.get(colour);
+  }
   function container(b, colour) {
     const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], h = b.max[1], x = Math.max(w, d) / 2, z = Math.min(w, d) / 2, g = new THREE.Group();
     g.position.set((b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2);
     if (d > w) g.rotation.y = -Math.PI / 2;
     scene.add(g);
-    const skin = steel.clone(), frame = new THREE.MeshStandardMaterial({ color: new THREE.Color(colour).multiplyScalar(0.85), roughness: 0.6, metalness: 0.2 }), rods = new THREE.MeshStandardMaterial({ color: 0x9a9a94, roughness: 0.45, metalness: 0.8 });
-    skin.color.set(colour);
-    skin.metalness = 0.3;
-    skin.normalScale.setScalar(1.4);
+    const { skin, frame } = paints(colour);
     const box = (min, max, m) => mesh(metreBox(min, max), m, g);
     // A bar of the frame, `t` thick, inwards from the face at `s` times `reach`.
     const from = (s, reach, t) => (s > 0 ? [reach - t, reach] : [-reach, t - reach]);
@@ -292,7 +301,7 @@ export async function createView(renderer) {
     o.scale.set(long, 1, thin);
   });
   hessian.color.set(0xffefd0);
-  instances(metreUv(new RoundedBoxGeometry(0.5, 0.2, 0.5, 4, 0.085)), hessian, bags, (o, [x, y, z, long]) => {
+  instances(metreUv(new RoundedBoxGeometry(0.5, 0.2, 0.5, 2, 0.085)), hessian, bags, (o, [x, y, z, long]) => {
     o.position.set(x, y, z + between(-0.015, 0.015));
     o.rotation.set(between(-0.04, 0.04), between(-0.07, 0.07), between(-0.03, 0.03));
     o.scale.x = long;
@@ -352,6 +361,7 @@ export async function createView(renderer) {
     });
     m.castShadow = m.receiveShadow = false;
   }
+  mergeStill(scene);
 
   // The targets: a soldier printed on board the shape the round is tested against, on a steel
   // stand.
@@ -420,6 +430,8 @@ export async function createView(renderer) {
     for (const x of [-0.13, 0.13]) mesh(metreBox([x - 0.016, 0.04, -0.035], [x + 0.016, 1, -0.01]), rust, tips);
     mesh(metreBox([-0.3, 0, -0.07], [0.3, 0.05, 0.03]), rust, base);
     for (const x of [-0.27, 0.27]) mesh(metreBox([x - 0.025, 0, -0.3], [x + 0.025, 0.03, 0.3]), rust, base);
+    mergeStill(tips);
+    mergeStill(base);
     base.add(tips);
     scene.add(base);
     return { base, tips, face };
@@ -481,6 +493,11 @@ export async function createView(renderer) {
 
   const camera = new THREE.PerspectiveCamera(), right = new THREE.Vector3(), up = new THREE.Vector3(), back = new THREE.Vector3(), along = new THREE.Vector3(), o = new THREE.Object3D();
   camera.matrixAutoUpdate = false;
+
+  // (The shaders are made before the first picture, off the page's thread where the browser can, as made during it they
+  // hold the page still for seconds.)
+  figures.push(newFigure());
+  await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(hands, camera)]);
 
   return {
     scene,

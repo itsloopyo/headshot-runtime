@@ -6,7 +6,7 @@
 // driving are driving-world.js, the mountain driving-view.js and the car driving-car.js.
 
 import * as THREE from 'three';
-import { createCar, SEAT } from './driving-car.js';
+import { createCar, GLASS, SEAT } from './driving-car.js';
 import { createMountain, SUN, SUNLIGHT } from './driving-view.js';
 import { autopilot, drive, newCar, newRace, placeCar, race, ROAD, SAMPLES } from './driving-world.js';
 import { disposeScene, HANDHELD } from './gfx.js';
@@ -38,6 +38,9 @@ export async function create(stage) {
   sun.shadow.normalBias = 0.006;
   sun.shadow.bias = -0.0006;
   sun.shadow.radius = 2;
+  sun.shadow.autoUpdate = false;
+  // (It lights the glass too.)
+  sun.layers.enable(GLASS);
   const { car: body } = inside;
   body.rotation.order = 'YXZ';
   cabin.add(body, sun, sun.target);
@@ -140,6 +143,9 @@ export async function create(stage) {
 
   const camera = new THREE.PerspectiveCamera(), ahead = new THREE.Vector3(), turn = new THREE.Euler(0, 0, 0, 'YXZ'), local = new THREE.Matrix4(), eye = new THREE.Vector3();
   camera.matrixAutoUpdate = false;
+  // (The shaders are made before the first picture, off the page's thread where the browser can, as made during it they
+  // hold the page still for seconds.)
+  await Promise.all([inside.compile(mountain.scene), renderer.compileAsync(mountain.scene, camera), renderer.compileAsync(cabin, camera)]);
   let frames = 0, pitch = 0, roll = 0, lookInto = 0, bumps = 0;
 
   return {
@@ -223,9 +229,12 @@ export async function create(stage) {
       camera.matrixWorldNeedsUpdate = true;
       eye.setFromMatrixPosition(camera.matrix);
       const diagonal = Math.tan(48 * DEG) / Math.hypot(canvas.clientWidth, canvas.clientHeight);
-      const project = (near, far) => {
+      // `front` and `rear` are the share of the depth it draws in. (Put in the projection and not asked of the
+      // graphics, where it would squeeze the shadow maps as well.)
+      const project = (near, far, front = 0, rear = 1) => {
         const x = canvas.clientWidth * diagonal * near, y = canvas.clientHeight * diagonal * near;
-        camera.projectionMatrix.makePerspective(-x, x, y, -y, near, far);
+        const e = camera.projectionMatrix.makePerspective(-x, x, y, -y, near, far).elements;
+        for (let k = 2; k < 16; k += 4) e[k] = e[k] * (rear - front) + e[k + 1] * (front + rear - 1);
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       };
 
@@ -237,12 +246,18 @@ export async function create(stage) {
       camera.updateMatrixWorld();
       if (Number.isInteger(turnOf)) inside.reflect(turnOf, mountain.scene, eye, camera);
       frames++;
+      // The cabin is drawn first, in the near tenth of the depth, so that none of the world behind it is
+      // shaded, and the glass last, over the world.
       renderer.clear();
-      project(0.5, 5000);
-      renderer.render(mountain.scene, camera);
-      renderer.clearDepth();
-      project(NEAR, 10);
+      project(NEAR, 10, 0, 0.1);
+      sun.shadow.needsUpdate = true;
       renderer.render(cabin, camera);
+      project(0.5, 5000, 0.1, 1);
+      renderer.render(mountain.scene, camera);
+      project(NEAR, 10, 0, 0.1);
+      camera.layers.set(GLASS);
+      renderer.render(cabin, camera);
+      camera.layers.set(0);
       renderer.autoClear = true;
     },
   };
