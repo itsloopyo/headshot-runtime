@@ -23,6 +23,7 @@ fn main() {
             if std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
                 build.flag("-mmacosx-version-min=11.0");
             }
+            println!("cargo:rustc-link-lib=framework=CoreGraphics");
         } else {
             build.file("src/motion.m");
             println!("cargo:rustc-link-lib=framework=CoreMotion");

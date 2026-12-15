@@ -490,6 +490,10 @@ impl Running<'_> {
                 if self.intake.shared.closes.load(Ordering::SeqCst) != closes {
                     return self.out.start_failed(String::from("the camera was closed before it was opened"));
                 }
+                // (Not at a resume: the engine resumes by itself, and nothing would open the camera again after a refusal.)
+                if camera::screen_locked() {
+                    return self.out.start_failed(String::from("the screen is locked, and a Mac gives every app black frames while it is: unlock it and start head tracking again"));
+                }
                 self.asked_camera = Some(camera_id.clone());
                 self.paused = false;
                 match self.open_camera(camera_id.as_deref(), closes) {

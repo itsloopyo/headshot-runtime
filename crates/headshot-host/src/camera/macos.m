@@ -14,6 +14,9 @@
 #import <CoreVideo/CoreVideo.h>
 #import <Foundation/Foundation.h>
 #include <TargetConditionals.h>
+#if !TARGET_OS_IPHONE
+#import <CoreGraphics/CoreGraphics.h>
+#endif
 
 typedef struct {
     uint32_t width;
@@ -71,6 +74,17 @@ static AVCaptureDevice *defaultDevice(void) {
     return [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
 #endif
 }
+
+#if !TARGET_OS_IPHONE
+/// Whether the screen is locked. Every app gets black frames from a Mac's cameras while it is, at the camera's usual
+/// rate and with no error. 0 where the system does not say, as for a process outside a login session.
+int hs_screen_locked(void) {
+    @autoreleasepool {
+        NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());
+        return [session[@"CGSSessionScreenIsLocked"] boolValue];
+    }
+}
+#endif
 
 /// NULL when this process may use the camera (asking the player first, if they have not been
 /// asked); otherwise why not.

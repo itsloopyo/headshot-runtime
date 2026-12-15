@@ -67,6 +67,20 @@ pub fn usage_described() -> bool {
     true
 }
 
+/// Whether the screen is locked, when a Mac gives every app black frames. False elsewhere, and for a replayed clip.
+pub fn screen_locked() -> bool {
+    #[cfg(all(not(feature = "replay"), target_os = "macos"))]
+    {
+        extern "C" {
+            fn hs_screen_locked() -> i32;
+        }
+        // SAFETY: takes nothing and reads the login session's dictionary, which it releases.
+        unsafe { hs_screen_locked() != 0 }
+    }
+    #[cfg(not(all(not(feature = "replay"), target_os = "macos")))]
+    false
+}
+
 /// Whether a camera is one software made (NDI's, a virtual camera's), not a device: Windows lists
 /// those under its root and software device enumerators, and on Linux they are v4l2loopback's
 /// (OBS's is). Nothing may be feeding one, and then it opens and gives no picture.
