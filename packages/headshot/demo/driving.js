@@ -10,6 +10,7 @@ import { createCar, GLASS, SEAT } from './driving-car.js';
 import { createMountain, SUN, SUNLIGHT } from './driving-view.js';
 import { autopilot, drive, newCar, newRace, placeCar, race, ROAD, SAMPLES } from './driving-world.js';
 import { disposeScene, HANDHELD } from './gfx.js';
+import { STEPS } from './quality.js';
 import { remember, remembered } from './shared.js';
 
 const BEST_KEY = 'headshot-demo-driving-best';
@@ -145,7 +146,9 @@ export async function create(stage) {
   camera.matrixAutoUpdate = false;
   // (The shaders are made before the first picture, off the page's thread where the browser can, as made during it they
   // hold the page still for seconds.)
-  await Promise.all([inside.compile(mountain.scene), renderer.compileAsync(mountain.scene, camera), renderer.compileAsync(cabin, camera)]);
+  // (The mirrors' first, as three.js waits only for the last shader asked for of each material.)
+  await inside.compile(mountain.scene);
+  await Promise.all([renderer.compileAsync(mountain.scene, camera), renderer.compileAsync(cabin, camera)]);
   let frames = 0, pitch = 0, roll = 0, lookInto = 0, bumps = 0;
 
   return {
@@ -240,11 +243,11 @@ export async function create(stage) {
 
       renderer.toneMappingExposure = 1.45;
       renderer.autoClear = false;
-      // (One mirror a frame, in turn, and a phone's every other frame.)
-      const turnOf = HANDHELD ? frames / 2 : frames;
+      // (One mirror a frame, in turn, and every other frame on a phone or a machine that cannot keep up.)
+      const everyOther = HANDHELD || STEPS[renderer.quality.step].plain;
       project(NEAR, 10);
       camera.updateMatrixWorld();
-      if (Number.isInteger(turnOf)) inside.reflect(turnOf, mountain.scene, eye, camera);
+      if (!everyOther || frames % 2 === 0) inside.reflect(mountain.scene, eye, camera);
       frames++;
       // The cabin is drawn first, in the near tenth of the depth, so that none of the world behind it is
       // shaded, and the glass last, over the world.

@@ -267,6 +267,7 @@ export async function createCar(renderer) {
 
   const back = new THREE.PerspectiveCamera(), eye = new THREE.Vector3(), seen = new THREE.Frustum(), clip = new THREE.Matrix4(), round = new THREE.Sphere(), about = new THREE.Matrix4().makeRotationY(Math.PI);
   back.matrixAutoUpdate = false;
+  let reflections = 0;
   return {
     car,
     dispose() {
@@ -287,8 +288,8 @@ export async function createCar(renderer) {
       [here.position.x, here.position.y] = onMap(x, z);
     },
     // Draws what one of the mirrors `camera` has in view, or nearly, shows of `scene` to an eye at
-    // `from`, in the world: the one that has waited longest. `turn` counts up.
-    reflect(turn, scene, from, camera) {
+    // `from`, in the world: the one that has waited longest.
+    reflect(scene, from, camera) {
       seen.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const inView = mirrors.filter((m) => {
         m.g.updateWorldMatrix(true, false);
@@ -298,7 +299,7 @@ export async function createCar(renderer) {
       });
       if (!inView.length) return;
       const next = inView.reduce((a, b) => (b.drawnAt < a.drawnAt ? b : a)), { g, target, w, h } = next;
-      next.drawnAt = turn;
+      next.drawnAt = ++reflections;
       eye.copy(from);
       g.worldToLocal(eye);
       if (eye.z < 0.05) return;

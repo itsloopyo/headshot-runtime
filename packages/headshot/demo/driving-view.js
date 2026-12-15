@@ -344,7 +344,7 @@ export async function createMountain(renderer) {
     follow(at, ahead, time) {
       water.offset.set(time * 0.012, time * 0.02);
       const t = wanted.copy(at).addScaledVector(ahead, 38);
-      if (t.distanceTo(middle) < 4) return;
+      if (t.distanceTo(middle) < 2) return;
       middle.copy(t);
       for (const axis of [across, upward]) t.addScaledVector(axis, -(t.dot(axis) % texel));
       sun.target.position.copy(t);

@@ -16,6 +16,7 @@
 
 import { CentreRefusedError, listCameras, lockOn, prepareHeadTracker } from '../dist/index.js';
 import { createRenderer, disposeScene } from './gfx.js';
+import { beginOn } from './quality.js';
 import { cameraFov, dropCentre, keepCameraFov, keepCentre, keptCentre, poseReadsControl, remember, remembered, smoothingControls, startableOn, toldLastRun } from './shared.js';
 
 const DEG = Math.PI / 180;
@@ -32,7 +33,7 @@ const smoothing = smoothingControls((s) => tracker?.setSmoothing(s));
 const poseReads = poseReadsControl((reads) => tracker?.setPoseReads(reads));
 
 // For a script driving the page. `pose` holds the view on a pose while no camera is on.
-window.headshotDemo = { tracker: null, error: null, pose: null, name: null, game: null };
+window.headshotDemo = { tracker: null, error: null, pose: null, name: null, game: null, quality: 0 };
 
 let renderer;
 try {
@@ -299,7 +300,7 @@ async function start(id, toPlay = true) {
   menu();
   if (!shown()) return pause();
   playButton.focus({ preventScroll: true });
-  renderer.freshScale();
+  renderer.again();
   if (toPlay && demo) play({ quiet: true });
   else if (toPlay) playNext = true;
 }
@@ -503,6 +504,10 @@ const stage = {
   },
 };
 
+// The step of quality.js each demo ended on is kept in this browser, so a slow machine is slow once and not on every visit.
+const QUALITY = 'headshot-demo-quality';
+let keptStep;
+
 // Each switch lets go of the last demo's scene before it loads the next, as a phone has no room
 // for two. `switches` counts them, so a demo that finishes loading after another was picked goes.
 // `playNext` is whether the one loading goes straight into play: it was switched to from play, or
@@ -533,6 +538,8 @@ async function show(name) {
   }
   loadingOut.hidden = false;
   menu();
+  keptStep = remembered(QUALITY, {})[name];
+  renderer.begin(beginOn(keptStep));
   let made;
   try {
     // (After the last one asked for has loaded, and not at all if another has been picked since.)
@@ -558,7 +565,7 @@ async function show(name) {
   window.headshotDemo.game = made.game;
   loadingOut.hidden = true;
   if (errorOut.textContent === loadFailed) errorOut.textContent = '';
-  renderer.freshScale();
+  renderer.again();
   menu();
   if (tracker && playNext) play({ quiet: true });
   playNext = false;
@@ -660,13 +667,25 @@ function showLock() {
 let then = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!graphicsLost && renderer.behind()) return;
   const gone = (now - then) / 1000, dt = Math.min(Math.max(gone, 0), 0.1);
   then = now;
   if (said && now > saidUntil) unsay();
   showLock();
-  if (!demo || graphicsLost) return;
+  // (Nothing is drawn where the demo is scrolled out of view in the page it is shown in.)
+  if (!demo || graphicsLost || !inView) return;
   follow(now, dt);
-  if (renderer.fit(gone)) demo.frame(now, dt, head);
+  // (Frames are slow while a tracker loads, whatever is drawn.)
+  const loading = preparing || (starting && !tracker);
+  if (!renderer.fit(loading ? null : gone)) return;
+  const { step, settled } = renderer.quality;
+  window.headshotDemo.quality = step;
+  if (settled && keptStep !== step) {
+    keptStep = step;
+    remember(QUALITY, { ...remembered(QUALITY, {}), [demoName]: step });
+  }
+  demo.frame(now, dt, head);
+  renderer.sent();
 }
 
 prepareFirst();

@@ -11,7 +11,7 @@ import { test } from 'node:test';
 
 // The page's import map, in short: createRenderer is given no context here, so it stops before it uses three.js.
 registerHooks({
-  resolve: (name, context, next) => (name.startsWith('three') ? { url: 'data:text/javascript,export const GLTFLoader = 0, HDRLoader = 0;', shortCircuit: true } : next(name, context)),
+  resolve: (name, context, next) => (name.startsWith('three') ? { url: 'data:text/javascript,export const GLTFLoader = 0, HDRLoader = 0, mergeGeometries = 0;', shortCircuit: true } : next(name, context)),
 });
 
 globalThis.matchMedia = () => ({ matches: false });

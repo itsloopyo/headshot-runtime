@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Quality, shareOf, STEPS } from './quality.js';
 
 // A phone or a tablet: less memory and a slower card, so smaller shadow maps and fewer pixels.
 export const HANDHELD = matchMedia('(pointer: coarse)').matches;
@@ -21,39 +22,55 @@ export function createRenderer(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.AgXToneMapping;
 
-  // Each demo starts at the screen's own pixels, up to a limit, and a machine that cannot keep up
-  // is given fewer. They never go back up by themselves, so the picture does not pump.
-  const LIMIT = HANDHELD ? 1.5 : 2, SLOWEST = 1 / 45, WINDOW = 45;
-  // Where fewer pixels bring no more frames (a phone that saves its battery gives 30 a second
-  // however little there is to draw) it has them back.
-  let scale = 1, frames = 0, spent = 0, atFull = 0, settled = false;
-  renderer.freshScale = () => {
-    scale = 1;
-    settled = false;
-    // (The first frames compile shaders and upload textures, so they are not counted.)
-    frames = -60;
-    spent = 0;
+  // Each demo starts at the screen's own pixels, up to a limit, and a machine that cannot keep up draws less (quality.js).
+  const LIMIT = HANDHELD ? 1.5 : 2, quality = (renderer.quality = new Quality());
+  // The pictures laid on surfaces looked along, which `plain` has read less finely.
+  const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy()), fine = new Set();
+  const sharpness = () => (STEPS[quality.step].plain ? Math.min(2, sharp) : sharp);
+  renderer.readFinely = (texture) => {
+    texture.anisotropy = sharpness();
+    fine.add(texture);
+    texture.addEventListener('dispose', () => fine.delete(texture));
   };
-  // Fits the picture to the canvas on the page. `gone` is how long the last frame took. False
-  // where there is nothing to draw on.
+  function stepped() {
+    const anisotropic = context.getExtension('EXT_texture_filter_anisotropic'), to = sharpness();
+    for (const texture of fine) {
+      if (texture.anisotropy === to) continue;
+      texture.anisotropy = to;
+      // (Said to the graphics here, as three.js would send the whole picture again to change it.)
+      const there = renderer.properties.get(texture).__webglTexture;
+      if (!there) continue;
+      renderer.state.bindTexture(context.TEXTURE_2D, there);
+      context.texParameterf(context.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, to);
+    }
+  }
+  renderer.begin = (step) => {
+    quality.begin(step);
+    stepped();
+  };
+  renderer.again = () => {
+    quality.again();
+    stepped();
+  };
+  // Whether the graphics card is still on the frame before the last. A browser may take frames faster than a slow card
+  // draws them, and each one waiting puts the picture further behind the head. `sent` is said after each frame.
+  const ahead = [];
+  renderer.behind = () => {
+    while (ahead.length && context.getSyncParameter(ahead[0], context.SYNC_STATUS) === context.SIGNALED) context.deleteSync(ahead.shift());
+    return ahead.length > 1;
+  };
+  renderer.sent = () => {
+    ahead.push(context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0));
+    context.flush();
+  };
+  // Fits the picture to the canvas on the page. `gone` is how long the last frame took, or null for one not to go
+  // by. False where there is nothing to draw on.
   const size = new THREE.Vector2();
   renderer.fit = (gone) => {
-    // (A gap this long is a tab that was hidden, not a slow frame.)
-    if (gone < 0.5 && ++frames > 0) spent += gone;
-    if (frames >= WINDOW) {
-      const each = spent / frames;
-      if (scale === 1) atFull = each;
-      if (!settled && each > SLOWEST) {
-        if (scale > 0.5) scale = Math.max(0.5, scale * 0.85);
-        else {
-          settled = true;
-          if (each > atFull * 0.9) scale = 1;
-        }
-      }
-      frames = spent = 0;
-    }
-    const w = canvas.clientWidth, h = canvas.clientHeight, ratio = Math.min(devicePixelRatio, LIMIT) * scale;
+    if (gone !== null && quality.took(gone)) stepped();
+    const w = canvas.clientWidth, h = canvas.clientHeight, full = Math.min(devicePixelRatio, LIMIT);
     if (!w || !h) return false;
+    const ratio = full * shareOf(STEPS[quality.step].pixels, w * h * full * full);
     renderer.getSize(size);
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
@@ -89,7 +106,6 @@ export function disposeScene(renderer, scene) {
 export function loader(renderer, folder) {
   const base = new URL(`./assets/${folder}/`, import.meta.url).href;
   const textures = new THREE.TextureLoader().setPath(base), models = new GLTFLoader().setPath(base);
-  const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   async function texture(file, { colour = false, repeat = true } = {}) {
     // (A picture that does not load gives three.js an event, which says nothing.)
@@ -98,7 +114,7 @@ export function loader(renderer, folder) {
     });
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = sharp;
+    renderer.readFinely(t);
     return t;
   }
 
