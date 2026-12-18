@@ -26,7 +26,7 @@ camera tilt net, which is not a Headshot model: it is under CC BY 4.0 (copyright
 `UHeadshotSubsystem` is a game instance subsystem, so there is one per game, from C++
 (`GetGameInstance()->GetSubsystem<UHeadshotSubsystem>()`) or Blueprints (Get Headshot Subsystem).
 The nets load when the game starts; no camera opens until `TurnOn`. The centre is levelled by the camera's tilt,
-measured from the camera's first frames: `bCameraTilt` in the game's config turns that off, and with it measuring the field of view.
+measured from the camera's first frames and again at each recenter: `bCameraTilt` in the game's config turns that off, and with it measuring the field of view.
 
 | `UHeadshotSubsystem` | |
 |---|---|
@@ -39,7 +39,7 @@ measured from the camera's first frames: `bCameraTilt` in the game's config turn
 | `SetOpenTrackPort(Port)`, `GetOpenTrackPort()` | The UDP port to listen on for OpenTrack while tracking is on. 4242 until set; 0 for none. |
 | `SetOpenTrackLocalOnly(bLocalOnly)`, `GetOpenTrackLocalOnly()` | Listen for OpenTrack on 127.0.0.1 only, so a sender on another machine is not heard. False by default. |
 | `GetSource()`, `OnSourceChanged` | Webcam, OpenTrack (a sender on this machine) or OpenTrackRemote (one on another machine), and why it changed. |
-| `bCameraTilt` | Measure the camera's tilt from its first frames and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) On by default. Read from the game's config when the game starts: `bCameraTilt=False` under `[/Script/Headshot.HeadshotSubsystem]` in `Config/DefaultGame.ini` turns it off. |
+| `bCameraTilt` | Measure the camera's tilt from its first frames and again at each recenter and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) On by default. Read from the game's config when the game starts: `bCameraTilt=False` under `[/Script/Headshot.HeadshotSubsystem]` in `Config/DefaultGame.ini` turns it off. |
 | `bKeepCentre` | Save the centre in `GameUserSettings.ini`, per camera and field of view, and restore it when that camera opens. On by default. |
 | `bLockOnScreen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
 | `LockOnHint` | Shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). Empty by default. |

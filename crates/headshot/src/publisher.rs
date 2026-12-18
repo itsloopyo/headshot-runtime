@@ -131,6 +131,8 @@ pub struct Publisher {
     camera_fov: f64,
     /// Its maker lists its field of view, so no measurement takes its place.
     listed: bool,
+    /// Its field of view has been taken from a measurement since it was last taken as level.
+    fov_measured: bool,
     /// A kept centre given and the field of view it is on, taken up by the next frame, and whether the first pose from a new
     /// centre (given, or taken with its pose let go as too old) is yet to be published.
     restore: Option<(Centre, f64)>,
@@ -173,6 +175,7 @@ impl Publisher {
             camera: None,
             camera_fov: DEFAULT_FOV_DEG,
             listed: false,
+            fov_measured: false,
             restore: None,
             restored: false,
             rekeep: false,
@@ -208,6 +211,7 @@ impl Publisher {
             self.camera = Some(String::from(camera));
             let listed = listed_fov(camera);
             self.listed = listed.is_some();
+            self.fov_measured = false;
             self.found_fov(listed.map_or(DEFAULT_FOV_DEG, |l| l.fov_deg));
         }
     }
@@ -246,10 +250,13 @@ impl Publisher {
     /// take it as level again. The centre there is levelled by it, and each one taken later;
     /// a centre changed so is written out again with the next pose, for the app to keep. The
     /// field of view measured with it is taken up from the next frame, where it is to be found
-    /// and the camera's maker lists none.
+    /// and the camera's maker lists none. Only the first measurement of a camera gives it:
+    /// measured again, as at a recenter, the camera may have been moved but not its lens, and
+    /// the poses' depth would change a little each time. One taken as level again gives it anew.
     pub fn set_camera_tilt(&mut self, tilt: Option<&CameraTilt>) {
         self.set_camera_up(tilt.map(|t| t.up));
-        if let Some(measured) = tilt.filter(|_| !self.listed) {
+        if let Some(measured) = tilt.filter(|_| !self.listed && !self.fov_measured) {
+            self.fov_measured = true;
             self.found_fov(fov_from_measured(measured));
         }
     }
@@ -258,6 +265,7 @@ impl Publisher {
     /// z forward) however it is known: measured, from a device's gravity
     /// ([`crate::camera_tilt::up_from_device_gravity`]), or turned with its frames.
     pub fn set_camera_up(&mut self, up: Option<[f64; 3]>) {
+        self.fov_measured &= up.is_some();
         if self.output.calibration.set_camera_up(up.map(crate::camera_tilt::up_in_tracker)) {
             // (The pose moves for a head off the centre: the filters start from it, as at a centre taken.)
             self.output.restart_filters();

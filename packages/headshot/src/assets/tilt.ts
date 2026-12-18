@@ -13,8 +13,9 @@ import { describe, type TiltReply, type TiltRequest } from './protocol.js';
 /** The tracker's end of it: crates/headshot-wasm's HeadTracker. */
 export interface TiltTracker {
   startCameraTilt(): void;
+  measureCameraTiltAgain(): void;
   cameraTiltMeasured(read: CameraTilt, turnDeg: number): CameraTilt | null;
-  cameraTiltFailed(): void;
+  cameraTiltFailed(): boolean;
   levelByGravity(x: number, y: number, z: number, screenAngleDeg: number): { rollDeg: number; pitchDeg: number } | null;
   clearCameraTilt(): void;
   setTurn(clockwiseDeg: number): void;
@@ -91,6 +92,16 @@ export class TiltWatch {
     }
   }
 
+  /**
+   * A recenter: the camera may have been moved, so the net measures it again, the centre levelled as it is until then.
+   * (By gravity, the page reads it again and sends it.)
+   */
+  recentered(): void {
+    if (this.by !== 'net' || this.due) return;
+    this.tracker.measureCameraTiltAgain();
+    this.tell({ measuring: true });
+  }
+
   /** The device's gravity, held still, as the page read it, with the screen's angle then and the turn the page said for it. */
   gravity(x: number, y: number, z: number, screenAngleDeg: number, turn: number): void {
     if (this.by !== 'gravity') return;
@@ -115,9 +126,9 @@ export class TiltWatch {
   }
 
   private failed(why: string): void {
-    this.tracker.cameraTiltFailed();
+    const over = this.tracker.cameraTiltFailed();
     this.end();
-    this.tell({ error: why });
+    if (over) this.tell({ error: why });
   }
 
   private send(grey: Grey): void {

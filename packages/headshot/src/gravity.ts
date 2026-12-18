@@ -28,6 +28,8 @@ export class GravityReader {
   private decided = false;
   private byGravity = false;
   private listening = false;
+  /** Gravity is being read anew and no reading of it has been sent yet. */
+  private wanted = false;
 
   constructor(
     private readonly camera: MediaStreamTrack | undefined,
@@ -42,12 +44,12 @@ export class GravityReader {
     this.timer = window.setTimeout(() => this.settle(false), FIRST_MS);
   }
 
-  /** The tracker levelled by a reading: no more are needed until the screen turns. */
+  /** The tracker levelled by a reading: no more are needed until the screen turns, unless gravity has been asked for again since. */
   settled(): void {
-    this.unlisten();
+    if (!this.wanted) this.unlisten();
   }
 
-  /** The tracker let its level go (its frames turned a way it was not told): gravity is read again. */
+  /** The tracker let its level go (its frames turned a way it was not told), or a recenter (the device may have been moved): gravity is read again. */
   readAgain(): void {
     if (this.byGravity) this.listen();
   }
@@ -69,6 +71,7 @@ export class GravityReader {
   }
 
   private listen(): void {
+    this.wanted = true;
     this.count = 0;
     this.sum = [0, 0, 0];
     if (this.listening) return;
@@ -99,6 +102,7 @@ export class GravityReader {
       const [x, y, z] = this.sum.map((v) => v / this.count);
       this.count = 0;
       this.sum = [0, 0, 0];
+      this.wanted = false;
       this.reading(x, y, z, screen.orientation.angle);
     }
   };

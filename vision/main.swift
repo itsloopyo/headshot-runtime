@@ -31,7 +31,7 @@
 // HEADSHOT_VISION_SIGNS="yaw,pitch,roll,x" (each 1 or -1) turns any of those over without a
 // rebuild; each frame's status carries how the pose was read and the raw pose (`read`, `raw`).
 //
-// The camera's tilt is measured from its first frames and the centre levelled by it, as the native tracker does, with
+// The camera's tilt is measured from its first frames and at each recenter, and the centre levelled by it, as the native tracker does, with
 // the same `camera-tilt` line: the pipeline picks the frames and makes the net's input from each, and fits the camera
 // to the net's fields; the net (GeoCalib's, under CC BY 4.0) is a Core ML program in geocalib/ beside this program,
 // run here (`Tilt`). HEADSHOT_CAMERA_TILT=off leaves it unmeasured, and `capture` never measures it.
@@ -469,6 +469,7 @@ struct TiltError: Error, LocalizedError {
 /// at a time, at the background's priority so the head is read first; its fields go back to the pipeline
 /// (`hs_pipeline_tilt_answer`), which fits the camera to them and, with enough, levels the centre. The net is loaded
 /// with its first frame, for that frame's input size, and let go once the tilt is measured or the measuring fails.
+/// At a recenter the pipeline measures it again.
 final class Tilt {
     /// The tracker's pipeline: touched on `queue` only, as all of it is.
     let pipeline: OpaquePointer

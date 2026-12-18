@@ -273,6 +273,23 @@ fn a_field_of_view_measured_is_taken_up_with_the_centre_moved_to_it_and_kept_aga
 }
 
 #[test]
+fn a_tilt_measured_again_levels_the_centre_by_it_and_leaves_the_field_of_view() {
+    let mut p = Publisher::finding_fov();
+    p.set_camera_tilt(Some(&CameraTilt { fov_deg: 88.0, ..tilted() }));
+    let fov = p.begin_frame().expect("the field of view found");
+    p.recenter(FRAME_NS);
+    let before = p.publish(Some(&pose(0.0, FRAME_NS)), Some(&STILL), fov, FRAME_NS).kept.expect("a centre taken");
+    let moved = CameraTilt { up: camera_tilt::up_from_roll_pitch(0.0, 10f64.to_radians()), roll_deg: 0.0, pitch_deg: 10.0, fov_deg: 60.0, ..tilted() };
+    p.set_camera_tilt(Some(&moved));
+    assert_eq!(p.begin_frame(), None, "the same camera's field of view stands");
+    let after = p.publish(Some(&pose(0.0, 2 * FRAME_NS)), Some(&STILL), fov, 2 * FRAME_NS).kept.expect("the centre levelled anew, to keep");
+    assert_ne!(after, before);
+    p.set_camera_tilt(None);
+    p.set_camera_tilt(Some(&moved));
+    assert!(p.begin_frame().is_some_and(|again| again < fov), "a camera started again gives its own");
+}
+
+#[test]
 fn a_field_of_view_the_app_gives_is_not_changed_by_one_measured_until_it_is_to_be_found_again() {
     let mut p = Publisher::new(60.0);
     p.camera_opened("Webcam (046d:082d)");

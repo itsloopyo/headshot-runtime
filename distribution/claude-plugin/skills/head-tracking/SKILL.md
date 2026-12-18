@@ -178,7 +178,7 @@ game uses the runtime's default, and gets any retuned default when it upgrades.
 - **Field of view.** "The tracker finds the webcam's field of view itself, unless it is set. Changing it
   means centring again." Choose: leave it (the default); or a "Camera field of view" setting in degrees
   for the player.
-- **Camera tilt.** "The tracker measures how the webcam is tilted from its first frames, so leaning
+- **Camera tilt.** "The tracker measures how the webcam is tilted from its first frames and again at each recenter, so leaning
   toward the screen moves the view forward even if the head was tipped up or down when it was
   centred." Choose: on (the default), or off.
 - **Keep the centre.** "The game remembers, for each camera, where the player's head is when they

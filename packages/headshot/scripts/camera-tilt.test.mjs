@@ -171,6 +171,35 @@ test('measured again from the start, the centre is unlevelled meanwhile and give
   assert.equal(version(await kept()), 4);
 });
 
+test('measured again at a recenter, the centre stays levelled meanwhile, and reads from before a second recenter are let go', async (t) => {
+  const { tracker, clock } = await centred(t);
+  const measure = async (net, reads) => {
+    let levelled = null;
+    for (let n = 0, i = 0; n < reads && i < 300; i++) {
+      const { said, luma } = await step(tracker, clock);
+      if (!said.measureTilt) continue;
+      levelled = tracker.cameraTiltMeasured(await measureCameraTilt(net, luma, W, H), 0);
+      n++;
+    }
+    return levelled;
+  };
+  tracker.startCameraTilt();
+  assert.ok(await measure(cameraNet(0, -25, 300), 3));
+  await nextKept(tracker, clock);
+  const fov = JSON.parse(tracker.status()).fov_deg;
+  tracker.measureCameraTiltAgain();
+  assert.equal(await nextKept(tracker, clock), null, 'the centre is left as it is');
+  assert.equal(await measure(cameraNet(0, 5, 250), 2), null);
+  for (let i = 0; i < 300 && !(await step(tracker, clock)).said.measureTilt; i++);
+  tracker.measureCameraTiltAgain();
+  assert.equal(tracker.cameraTiltFailed(), false, 'a frame from before the recenter that fails ends nothing');
+  assert.equal(await measure(cameraNet(0, 15, 250), 2), null, 'the two from before do not count');
+  const again = await measure(cameraNet(0, 15, 250), 1);
+  assert.ok(Math.abs(again.pitchDeg - 15) < 0.1, JSON.stringify(again));
+  assert.equal(version(await nextKept(tracker, clock)), 4);
+  assert.equal(JSON.parse(tracker.status()).fov_deg, fov, 'the field of view found at the start stands');
+});
+
 test('a measuring that failed ends, and the centre stays as it is', async (t) => {
   const { tracker, clock } = await centred(t);
   tracker.startCameraTilt();
@@ -262,15 +291,16 @@ test("a device's gravity levels the centre in place of measuring, and a reading 
 });
 
 /** A tracker worker's tilt, on a tracker and worker that write down what they are told. */
-function watch({ levelAt = 1, spawnFails = false, cpuOnly = false } = {}) {
+function watch({ levelAt = 1, spawnFails = false, cpuOnly = false, failureEnds = true } = {}) {
   const calls = [];
   const told = [];
   const workers = [];
   let answers = 0;
   const tracker = {
     startCameraTilt: () => calls.push(['start']),
+    measureCameraTiltAgain: () => calls.push(['again']),
     cameraTiltMeasured: (read, turn) => (calls.push(['measured', read.rollDeg, turn]), ++answers >= levelAt ? { ...read } : null),
-    cameraTiltFailed: () => calls.push(['failed']),
+    cameraTiltFailed: () => (calls.push(['failed']), failureEnds),
     levelByGravity: (x, y, z, angle) => (calls.push(['gravity', x, y, z, angle]), y < 1 ? null : { rollDeg: 0, pitchDeg: 10 }),
     clearCameraTilt: () => calls.push(['clear']),
     setTurn: (turn) => calls.push(['turn', turn]),
@@ -328,6 +358,38 @@ test('a quarter turn the page did not say starts the measuring again, and an ans
   assert.equal(told.at(-1).rollDeg, 3);
 });
 
+test('a recenter has the net measure again, with the worker there is while it measures and a new one after', () => {
+  const { tilt, calls, told, workers } = watch();
+  tilt.configure(true, false);
+  tilt.recentered();
+  assert.deepEqual([calls, told], [[], []], 'the first measuring is still to come');
+  tilt.afterFrame(false, true, grey());
+  tilt.afterFrame(true, true, grey());
+  tilt.recentered();
+  assert.deepEqual(calls, [['start'], ['again']]);
+  assert.deepEqual(told, [{ measuring: true }, { measuring: true }]);
+  answer(workers[0]);
+  assert.deepEqual(calls.at(-1), ['measured', 3, 0], "the frame out is answered to the tracker, whose it is to let go");
+  assert.equal(workers[0].ended, true);
+  tilt.recentered();
+  tilt.afterFrame(true, true, grey());
+  assert.equal(workers.length, 2);
+});
+
+test('a frame from before a recenter that fails is not told, and the next frame asked for starts a worker again', () => {
+  const { tilt, told, workers } = watch({ failureEnds: false });
+  tilt.configure(true, false);
+  tilt.afterFrame(false, true, grey());
+  tilt.afterFrame(true, true, grey());
+  tilt.recentered();
+  workers[0].onmessage({ data: { error: 'the fit did not settle', generation: 1 } });
+  assert.equal(workers[0].ended, true);
+  assert.deepEqual(told.at(-1), { measuring: true });
+  tilt.afterFrame(true, true, grey());
+  answer(workers[1]);
+  assert.equal(told.at(-1).rollDeg, 3);
+});
+
 test("a turn the page said is the tracker's to turn up by, and a frame's answer carries its turn", () => {
   const { tilt, calls, workers } = watch();
   tilt.configure(true, false);
@@ -365,6 +427,8 @@ test("by the device's gravity: measuring is told at once, each reading goes to t
   tilt.beforeFrame(0, 4, 3);
   tilt.afterFrame(false, true, grey());
   assert.deepEqual(calls, [], 'the net is not started');
+  tilt.recentered();
+  assert.deepEqual(calls, [], 'nor at a recenter');
   tilt.gravity(0, 0.5, 0, 0, 0);
   assert.equal(told.length, 1, 'a reading that is not gravity is not told');
   tilt.gravity(0, 9.8, 1.7, 90, 90);
@@ -393,5 +457,6 @@ test('with the tilt not to be found, nothing is started, told or levelled', () =
   tilt.afterFrame(false, true, grey());
   tilt.beforeFrame(0, 3, 4);
   tilt.gravity(0, 9.8, 0, 0, 0);
+  tilt.recentered();
   assert.deepEqual([calls, told, workers.length], [[], [], 0]);
 });

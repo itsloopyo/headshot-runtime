@@ -134,6 +134,71 @@ fn three_frames_a_second_apart_are_measured_and_the_centre_levelled_by_them() {
 }
 
 #[test]
+fn a_recenter_measures_the_camera_again_and_keeps_the_centre_levelled_meanwhile() {
+    unsafe {
+        let p = hs_pipeline_new();
+        let recenter = |p: *mut Pipeline| (*p).command("{\"type\":\"recenter\"}", 0).map(|l| serde_json::from_str::<Value>(&l).unwrap());
+        assert_eq!(recenter(p), None, "nothing is measured for a camera whose tilt is not");
+        let frame = luma();
+        assert_eq!(ask(p, &frame, W, H, STRIDE, 0), (None, None));
+
+        hs_pipeline_tilt_start(p);
+        let mut at = 0;
+        let mut measure = |pitch: f64, reads: usize| {
+            let mut said = None;
+            for _ in 0..reads {
+                at += TILT_EVERY_NS;
+                let (_, iw, ih, sent) = ask(p, &frame, W, H, STRIDE, at).0.expect("a frame to measure");
+                let c = camera(iw, ih, 0.0, pitch, 0.9 * iw as f64);
+                said = line(hs_pipeline_tilt_answer(p, sent, &fields(&c, iw, ih)));
+            }
+            said.map(|l| l["pitchDeg"].as_f64().unwrap())
+        };
+        assert!((measure(-15.0, 3).unwrap() + 15.0).abs() < 0.05);
+        let levelled = (*p).publisher.output.calibration.camera_up();
+        assert!(levelled.is_some());
+
+        assert_eq!(recenter(p), Some(serde_json::json!({ "type": "camera-tilt-measuring" })));
+        assert_eq!((*p).publisher.output.calibration.camera_up(), levelled, "levelled as it was until it is measured");
+        assert_eq!(measure(10.0, 2), None);
+        // Moved again and recentered with two read: only the three after that count.
+        assert_eq!(recenter(p), None, "it is being measured already");
+        assert_eq!(measure(20.0, 2), None);
+        assert!((measure(20.0, 1).unwrap() - 20.0).abs() < 0.05);
+        assert_ne!((*p).publisher.output.calibration.camera_up(), levelled);
+        hs_pipeline_free(p);
+    }
+}
+
+#[test]
+fn a_frame_from_before_a_recenter_that_fails_does_not_end_the_measuring() {
+    unsafe {
+        for by_the_net in [true, false] {
+            let p = hs_pipeline_new();
+            hs_pipeline_tilt_start(p);
+            let frame = luma();
+            let (_, iw, ih, sent) = ask(p, &frame, W, H, STRIDE, 0).0.unwrap();
+            (*p).command("{\"type\":\"recenter\"}", 1);
+            assert_eq!(ask(p, &frame, W, H, STRIDE, 1), (None, None), "one frame out at a time");
+            let said = if by_the_net {
+                line(hs_pipeline_tilt_failed(p, sent, c"a read failed".as_ptr()))
+            } else {
+                let blank = Camera { up: vec![0.0; 2 * iw * ih], latitude: vec![0.0; iw * ih], confidence: vec![0.0; iw * ih] };
+                line(hs_pipeline_tilt_answer(p, sent, &fields(&blank, iw, ih)))
+            };
+            assert_eq!(said, None);
+            let mut measured = None;
+            for k in 1..4 {
+                let sent = ask(p, &frame, W, H, STRIDE, k * TILT_EVERY_NS).0.expect("still measuring").3;
+                measured = answer(p, sent, iw, ih);
+            }
+            assert!(measured.expect("measured by the three since").get("error").is_none());
+            hs_pipeline_free(p);
+        }
+    }
+}
+
+#[test]
 fn an_answer_for_a_frame_of_a_camera_started_before_is_let_go() {
     unsafe {
         let p = hs_pipeline_new();

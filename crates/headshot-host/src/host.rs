@@ -50,7 +50,7 @@ pub struct Config {
     /// ([`headshot::publisher::Publisher::finding_fov`]).
     pub fov_deg: Option<f64>,
     pub pose_reads: PoseReads,
-    /// Whether the camera's tilt is measured from its first frames, on a thread of its own, and
+    /// Whether the camera's tilt is measured from its first frames and again at each recenter, on a thread of its own, and
     /// the centre levelled by it ([`headshot::publisher::Publisher::set_camera_tilt`]). Needs
     /// [`headshot::camera_tilt::TILT_MODEL`] among the models. On iOS the tilt is the device's
     /// instead, from its gravity (crate::gravity), for the session's own camera and not for frames pushed in.
@@ -65,7 +65,9 @@ pub enum Command {
     /// Opens the camera named (with none: on Windows the first real camera that gives a picture, elsewhere the system default) and starts tracking. Answered with
     /// [`Out::started`] or [`Out::start_failed`], after which it may be asked again.
     Start { camera_id: Option<String> },
-    /// Makes the next tracked frame the centre, if one comes within a quarter of a second.
+    /// Makes the next tracked frame the centre, if one comes within a quarter of a second. The
+    /// camera may have been moved, so where its tilt is measured it is measured again, the
+    /// centre levelled as it was until then.
     Recenter,
     /// A centre kept from an earlier session. Answered with [`Out::centre_set`] or [`Out::centre_refused`].
     Centre(String),
@@ -78,7 +80,8 @@ pub enum Command {
     PoseReads(PoseReads),
     /// Whether the camera's tilt is measured at each start, where [`Config::camera_tilt`] has it
     /// measured at all (it is, until this says otherwise). Off, a measuring under way ends and
-    /// the centre is no longer levelled; on, the tilt is measured from the next start.
+    /// the centre is no longer levelled; on, the tilt is measured from the next start or recenter
+    /// (on iOS, the next start).
     CameraTilt(bool),
     /// Lets the camera go, the session kept. Answered with [`Out::camera_closed`]. Sent by [`Session::close_camera`],
     /// which also turns down a start sent before it that has not opened the camera yet.
@@ -145,8 +148,9 @@ pub trait Out {
     /// The camera's tilt, measured with [`Config::camera_tilt`]: the centre is levelled by it
     /// from here on. Its field of view is told, not taken up.
     fn camera_tilt(&mut self, _tilt: &CameraTilt) {}
-    /// The camera's tilt is being measured, from a camera just started: [`Out::camera_tilt`] or
-    /// [`Out::camera_tilt_failed`] follows.
+    /// The camera's tilt is being measured, from a camera just started or a recenter:
+    /// [`Out::camera_tilt`] or [`Out::camera_tilt_failed`] follows, and this may come again
+    /// before it does.
     fn camera_tilt_measuring(&mut self) {}
     /// The centre is levelled by this up of the camera's (x right, y down, z forward), on iOS from the device's gravity
     /// in place of [`Out::camera_tilt`]; or, for None, it is taken as level again: on iOS as the frames turned, until
@@ -154,7 +158,7 @@ pub trait Out {
     fn camera_up(&mut self, _up: Option<[f64; 3]>) {}
     /// The camera's tilt was not measured, and why: tracking goes on with the centre as it was.
     fn camera_tilt_failed(&mut self, why: String) {
-        self.error(format!("the camera's tilt was not measured, so the centre is not levelled by it: {why}"));
+        self.error(format!("the camera's tilt was not measured, so the centre stays as it was: {why}"));
     }
 }
 
@@ -405,13 +409,13 @@ struct Running<'o> {
     centre_camera: Option<String>,
     /// The camera is let go by a PauseCamera, for a ResumeCamera to open again.
     paused: bool,
-    /// The tilt being measured: from each start with [`Config::camera_tilt`], until it is
+    /// The tilt being measured: from each start and recenter with [`Config::camera_tilt`], until it is
     /// measured or the measuring fails. (Not at a resume: the camera is the one paused.)
     tilt: Option<TiltWatch>,
     /// What the tilt thread loads its net from, with [`Config::camera_tilt`] (on iOS, only that it is on).
     tilt_config: Option<Config>,
     /// The tilt is to be measured from the next frame: set as the session begins (for frames
-    /// pushed in) and at each start.
+    /// pushed in), at each start and at a recenter.
     tilt_due: bool,
     /// The app asked for the tilt not to be measured ([`Command::CameraTilt`]).
     tilt_off: bool,
@@ -540,7 +544,10 @@ impl Running<'_> {
                     }
                 }
             }
-            Command::Recenter => self.publisher.recenter(at_ns),
+            Command::Recenter => {
+                self.publisher.recenter(at_ns);
+                self.measure_tilt_again();
+            }
             Command::Centre(centre) => match self.publisher.give_centre(&centre) {
                 Ok(()) => {
                     if self.camera.is_none() {
@@ -767,7 +774,15 @@ impl Running<'_> {
                     return self.out.camera_tilt(&measured);
                 }
             }
-            Ok(Err(why)) => return self.tilt_failed(why),
+            Ok(Err(why)) => {
+                if tilt.schedule.failed() {
+                    return self.tilt_failed(why);
+                }
+                // (Its thread ended with the error: a new one measures from the next frame.)
+                self.tilt = None;
+                self.tilt_due = true;
+                return;
+            }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => return self.tilt_failed(String::from("the tilt thread ended")),
         }
@@ -781,6 +796,16 @@ impl Running<'_> {
                 };
                 self.tilt_failed(why);
             }
+        }
+    }
+
+    /// The camera may have been moved: its tilt is measured from the next frames on, with the
+    /// centre levelled as it is until then. (One thread and its net serve however many recenters
+    /// come while it measures.)
+    fn measure_tilt_again(&mut self) {
+        match &mut self.tilt {
+            Some(tilt) => tilt.schedule.restart(),
+            None => self.tilt_due = self.tilt_config.is_some() && !self.tilt_off,
         }
     }
 
@@ -819,6 +844,13 @@ fn start_tilt(config: Config) -> Result<TiltWatch, String> {
 
 #[cfg(target_os = "ios")]
 impl Running<'_> {
+    /// A recenter: the centre is levelled by the next second the device is held still, however little it was moved.
+    fn measure_tilt_again(&mut self) {
+        if let Some(tilt) = &mut self.tilt {
+            tilt.levelling.level_again();
+        }
+    }
+
     /// Starts Core Motion when the tilt is due, then levels the centre by the device's gravity as
     /// [`crate::gravity::Levelling`] says, at the camera's frames' turn.
     fn watch_tilt(&mut self, _grey: &Grey) {

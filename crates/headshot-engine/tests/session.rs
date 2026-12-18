@@ -370,7 +370,9 @@ fn by_default_the_centre_taken_is_levelled_by_the_tilt_measured_from_frames_push
         unsafe { CStr::from_ptr(buf.as_ptr()) }.to_str().unwrap().to_owned()
     };
     let (mut taken, mut levelled) = (None, None);
+    let mut pushed = 0;
     for i in 0..count.min(300) {
+        pushed = i + 1;
         let mut stamp = [0u8; 16];
         input.read_exact(&mut stamp).unwrap();
         input.read_exact(&mut luma).unwrap();
@@ -393,6 +395,30 @@ fn by_default_the_centre_taken_is_levelled_by_the_tilt_measured_from_frames_push
     let taken = taken.expect("a centre taken at the recenter");
     let levelled = levelled.expect("the centre levelled once the tilt was measured");
     assert!(taken.starts_with("{\"version\":3,"), "taken before the tilt was known: {taken}");
+    assert!(levelled.starts_with("{\"version\":4,"), "{levelled}");
+    // A recenter once it is measured: the centre taken then is levelled already, and levelled again by a new measurement.
+    ok(unsafe { headshot_session_recenter(session) });
+    let (mut taken_again, mut levelled_again) = (None, None);
+    for _ in pushed..count.min(700) {
+        let mut stamp = [0u8; 16];
+        input.read_exact(&mut stamp).unwrap();
+        input.read_exact(&mut luma).unwrap();
+        // (Stamped as it is pushed: by now a tenth of a second a frame is behind the clock, and the press is on the clock.)
+        ok(unsafe { headshot_session_push_frame(session, luma.as_ptr(), w, w as u32, h as u32, headshot_engine_now_ns()) });
+        std::thread::sleep(gap);
+        for (kind, message) in events(session) {
+            match kind {
+                EVENT_CENTRE_TAKEN => taken_again = Some(kept(session)),
+                EVENT_CENTRE_LEVELLED => levelled_again = Some(kept(session)),
+                other => panic!("an event the test does not expect: {other} {message}"),
+            }
+        }
+        if levelled_again.is_some() {
+            break;
+        }
+    }
+    assert!(taken_again.expect("a centre taken at the second recenter").starts_with("{\"version\":4,"), "levelled as it was until then");
+    let levelled = levelled_again.expect("the tilt measured again after the recenter");
     assert!(levelled.starts_with("{\"version\":4,"), "{levelled}");
     let levelled = CString::new(levelled).unwrap();
     ok(unsafe { headshot_session_set_centre(session, levelled.as_ptr()) });

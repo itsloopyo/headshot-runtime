@@ -31,7 +31,7 @@ camera tilt net, which is not a Headshot model: it is under CC BY 4.0 (copyright
 | `OpenTrackPort` | The UDP port to listen on for OpenTrack while tracking is on. 4242 by default; 0 for none. |
 | `OpenTrackLocalOnly` | Listen for OpenTrack on 127.0.0.1 only, so a sender on another machine is not heard. False by default. |
 | `Source`, `SourceChanged` | Webcam, OpenTrack (a sender on this machine) or OpenTrackRemote (one on another machine), and why it changed. |
-| `cameraTilt` | Measure the camera's tilt from its first frames and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) On by default; off before the tracker is enabled turns it off. |
+| `cameraTilt` | Measure the camera's tilt from its first frames and again at each recenter and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) On by default; off before the tracker is enabled turns it off. |
 | `keepCentre` | Save the centre in `PlayerPrefs`, per camera and field of view, and restore it when that camera opens. |
 | `lockOnScreen` | Show the lock-on screen over the game while the tracker locks on (below). On by default. |
 | `lockOnText` | The lock-on screen's words. Each left empty shows the package's own, in the player's language: English, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian and Chinese (simplified and traditional), and English for any other. `hint` is empty by default, and is shown to a player who has not locked on after 6 seconds: name the button that recenters, which locks on at once ("Or press R to lock on now."). |
@@ -87,7 +87,7 @@ The package depends on Unity's built-in Physics and UI modules for this.
 The tracker copies the models to `Application.persistentDataPath/headshot/` the first time,
 because ONNX Runtime reads them from disk.
 
-The centre is levelled by the camera's tilt, measured from the camera's first frames: turn
+The centre is levelled by the camera's tilt, measured from the camera's first frames and again at each recenter: turn
 `cameraTilt` off to skip that, and with it measuring the field of view.
 
 The `Demo` sample builds a scene in code: T turns tracking on and off, R recenters.

@@ -233,19 +233,23 @@ whether or not the tilt is known. `onCentre` is called again with the levelled c
 as version 4, where one that is not levelled is version 3. `cameraTilt: false` turns
 levelling off, and with it measuring the field of view.
 
-`onCameraTilt` is called with `{ measuring: true }` when the tracker starts measuring the tilt (the
-centre is not levelled until that is done), then with the result:
+The tilt is found when tracking starts and again at each `recenter()`, in case the camera was moved.
+After a recenter the centre stays levelled by the last tilt until the new one is known. The field of
+view is taken from the first measurement only.
+
+`onCameraTilt` is called with `{ measuring: true }` when the tracker starts measuring the tilt (but
+not at a recenter on a device levelled by its gravity), then with the result:
 
 - from the frames: `rollDeg`, `pitchDeg` (positive when the camera looks up), `fovDeg` (the
   diagonal field of view it measured) and their spreads
   `rollSdDeg`, `pitchSdDeg` and `logFocalSd`. In the browser also `ranOn`, `"webgpu"` or `"cpu"`,
   and, if there was a GPU and it was not used, `gpuRefused` with the reason.
 - from a phone's or tablet's gravity: `rollDeg`, `pitchDeg` and `source: "gravity"`.
-- `{ error }` if it could not be found. Tracking goes on unlevelled.
+- `{ error }` if it could not be found. Tracking goes on with the centre as it was.
 
 In a phone's or tablet's browser, with the front camera, the tracker levels by the device's
 gravity (`devicemotion`) when the page gets motion events within a second of the start, and
-reads it again when the screen turns. iOS sends them only once the page has asked with
+reads it again when the screen turns and at each `recenter()`. iOS sends them only once the page has asked with
 `DeviceMotionEvent.requestPermission()` from a tap; the package never asks, so ask before the
 start if you want it. The mapping from the device's axes to the camera's follows the W3C spec.
 
@@ -480,13 +484,13 @@ stdout (`ready`, `started`, `start-failed`, a `frame` for each camera frame the 
 answers a recenter on (any other frame, dropped as too late because fresher ones are coming or
 skipped to keep the tracker's pace, gets none), `centre-set`, `centre-refused`, `cameras`, `ended`,
 `error`, `camera-tilt-measuring`, `camera-tilt`). `crates/headshot-native/src/main.rs` defines
-them. `camera-tilt-measuring` comes when the camera opens and its tilt starts being measured, and
-`camera-tilt` once it is measured, a few seconds after: `rollDeg`, `pitchDeg` (positive when the
+them. `camera-tilt-measuring` comes when the camera opens, or at a `recenter`, and its tilt starts being
+measured, and `camera-tilt` once it is measured, a few seconds after: `rollDeg`, `pitchDeg` (positive when the
 camera looks up), `fovDeg` (the diagonal field of view it measured) and each one's spread, `rollSdDeg`,
 `pitchSdDeg`, `logFocalSd`. If it can't be measured the line has only `error`, and tracking goes on
-with the centre unlevelled. A `ready` line with `"cameraTilt":true` says the tilt will be measured;
+with the centre as it was. A `ready` line with `"cameraTilt":true` says the tilt will be measured;
 `{"type":"camera-tilt","measure":false}` turns it off (and stops a measurement already running)
-until `{"type":"camera-tilt","measure":true}`, which turns it back on from the next `start`. A
+until `{"type":"camera-tilt","measure":true}`, which turns it back on from the next `start` or `recenter`. A
 tracker whose `ready` line has no `cameraTilt` is older than this command. The package doesn't send
 it one, so `cameraTilt: false` has no effect there. `{"type":"pose-reads","reads":"all"}` sets how
 many times a frame the pose net reads the head, from the next frame read: `"one"`, `"four"` (the

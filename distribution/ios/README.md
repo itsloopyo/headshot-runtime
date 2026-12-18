@@ -38,7 +38,7 @@ Before the event a start is refused, as the camera still counts as open.
 The camera's tilt (`camera_tilt`) is the front camera's, read from the device's gravity through
 Core Motion, with the device upright or on its side: there is no tilt net on iOS. The centre is
 levelled once the device has been held still for a second after the camera starts, again each
-time the frames turn with the device, and again when the device is held still tipped more than
+time the frames turn with the device and at each recenter, and again when the device is held still tipped more than
 10 degrees from where it was levelled. A device lying flat from the start is levelled once it has
 been held upright or on its side. `HEADSHOT_EVENT_ERROR` says why it is not levelled: frames pushed
 in with `headshot_session_push_frame` and cameras other than the front one never are; Core Motion

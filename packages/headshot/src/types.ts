@@ -160,12 +160,12 @@ export interface DeviceTilt {
   source: 'gravity';
 }
 
-/** The tilt is being worked out (a camera just started, or its frames turned an unknown way): the centre is not levelled meanwhile. */
+/** The tilt is being worked out (a camera just started, a recenter, or its frames turned an unknown way). Meanwhile the centre stays levelled as it was after a recenter, and is not levelled otherwise. */
 export interface CameraTiltMeasuring {
   measuring: true;
 }
 
-/** Why the camera's tilt was not measured: tracking goes on with the centre unlevelled. */
+/** Why the camera's tilt was not measured: tracking goes on with the centre as it was. */
 export interface CameraTiltFailed {
   error: string;
 }

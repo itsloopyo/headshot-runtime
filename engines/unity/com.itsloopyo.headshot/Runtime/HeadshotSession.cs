@@ -140,7 +140,7 @@ namespace Itsloopyo.Headshot
         /// <see cref="HeadshotEventType.Ready"/>). <paramref name="modelsDir"/> null takes the package's models,
         /// copied out once to <see cref="Application.persistentDataPath"/>. <paramref name="cameraTilt"/>
         /// (<see cref="CameraTiltDefault"/>, <see cref="CameraTiltOn"/> or <see cref="CameraTiltOff"/>): whether the
-        /// camera's tilt is measured from its first frames and the centre levelled by it.</summary>
+        /// camera's tilt is measured from its first frames and again at each recenter and the centre levelled by it.</summary>
         public static HeadshotSession Open(string modelsDir = null, double fovDeg = 0, int backend = 0, bool normalPriority = false, int cameraTilt = CameraTiltDefault)
         {
             var models = Native.Utf8(modelsDir ?? ExtractModels(cameraTilt != CameraTiltOff));

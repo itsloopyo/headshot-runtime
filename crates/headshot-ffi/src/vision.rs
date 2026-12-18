@@ -148,6 +148,8 @@ pub struct Pipeline {
     last_fitted: Option<([f64; 6], i64)>,
     /// The camera's tilt being measured: from [`Pipeline::tilt_start`] until it is measured or the measuring fails.
     tilt: Option<TiltRun>,
+    /// The tilt is measured: a camera was started with [`Pipeline::tilt_start`].
+    measures_tilt: bool,
     /// The number the last frame sent to be measured was given: an answer names the frame it is for.
     tilt_sent: u64,
 }
@@ -325,6 +327,7 @@ impl Pipeline {
             centre_raw: None,
             last_fitted: None,
             tilt: None,
+            measures_tilt: false,
             tilt_sent: 0,
         }
     }
@@ -334,6 +337,21 @@ impl Pipeline {
     pub fn tilt_start(&mut self) {
         self.publisher.set_camera_tilt(None);
         self.tilt = Some(TiltRun::default());
+        self.measures_tilt = true;
+    }
+
+    /// A recenter: the camera may have been moved, so its tilt is measured again from the next frames, the centre
+    /// levelled as it is until then. The `camera-tilt-measuring` line, unless it was being measured already.
+    fn measure_tilt_again(&mut self) -> Option<String> {
+        if !self.measures_tilt {
+            return None;
+        }
+        if let Some(run) = &mut self.tilt {
+            run.schedule.restart();
+            return None;
+        }
+        self.tilt = Some(TiltRun::default());
+        Some(json!({ "type": "camera-tilt-measuring" }).to_string())
     }
 
     /// Whether to measure the camera's tilt on this frame (`stride` bytes a row), read at `now_ns`: when it is, the
@@ -360,7 +378,7 @@ impl Pipeline {
 
     /// The net's fields for the frame numbered `sent`: the `camera-tilt` line once the camera is measured (and the
     /// centre levelled by it), or once a fit does not settle or the fields are not of the input's size (and the
-    /// measuring is given up), else None. An answer for a frame of a camera started before is let go.
+    /// measuring is given up), else None. An answer for a frame from before a start or a recenter is let go.
     pub fn tilt_answer(&mut self, sent: u64, fields: &Fields) -> Option<String> {
         let run = self.tilt.as_mut()?;
         let (_, w, h, iw, ih) = run.out.filter(|out| out.0 == sent)?;
@@ -374,6 +392,9 @@ impl Pipeline {
         let read = match read {
             Ok(read) => read,
             Err(why) => {
+                if !run.schedule.failed() {
+                    return None;
+                }
                 self.tilt = None;
                 return Some(camera_tilt_line(Err(&why)).to_string());
             }
@@ -385,10 +406,15 @@ impl Pipeline {
     }
 
     /// The net could not read the frame numbered `sent` (or could not be loaded for it), and why: the measuring is
-    /// given up and tracking goes on unlevelled, and this is the `camera-tilt` line saying so. None for a frame of a
-    /// camera started before.
+    /// given up and tracking goes on with the centre as it was, and this is the `camera-tilt` line saying so. None for a
+    /// frame from before a start or a recenter.
     pub fn tilt_failed(&mut self, sent: u64, why: &str) -> Option<String> {
-        self.tilt.as_ref()?.out.filter(|out| out.0 == sent)?;
+        let run = self.tilt.as_mut()?;
+        run.out.filter(|out| out.0 == sent)?;
+        run.out = None;
+        if !run.schedule.failed() {
+            return None;
+        }
         self.tilt = None;
         Some(camera_tilt_line(Err(why)).to_string())
     }
@@ -403,7 +429,7 @@ impl Pipeline {
         match command {
             Command::Recenter => {
                 self.publisher.recenter(at_ns);
-                None
+                self.measure_tilt_again()
             }
             Command::Centre { centre } => match self.publisher.give_centre(&centre) {
                 Ok(()) => Some(json!({ "type": "centre-set" }).to_string()),

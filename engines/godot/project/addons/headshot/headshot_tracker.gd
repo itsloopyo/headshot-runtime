@@ -104,7 +104,7 @@ signal source_changed(source: Source, message: String)
 				push_warning("Headshot: %s" % _session.last_error())
 				return
 		fov_deg = value
-## Measure the camera's tilt from its first frames and level the centre by it, so that a lean toward
+## Measure the camera's tilt from its first frames and again at each recenter and level the centre by it, so that a lean toward
 ## the screen moves the view forward however the head was pitched (a turn of the head is read in its
 ## own frame and turns the view about the vertical either way). Taken when the node enters the tree.
 @export var camera_tilt := true

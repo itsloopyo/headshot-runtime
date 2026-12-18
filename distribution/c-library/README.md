@@ -167,7 +167,7 @@ The sender's poses are used as it sends them, and the player recenters in the se
   runtime's DLLs.
 - The engine plugins turn themselves off while an XR headset drives the view. The library doesn't
   know about headsets, so a game with a VR mode has to do that itself.
-- By default the session measures the camera's tilt from its first frames, with the net in
+- By default the session measures the camera's tilt from its first frames and again at each recenter, with the net in
   `models/geocalib`, and levels the centre by it. `config.camera_tilt = HEADSHOT_CAMERA_TILT_OFF`
   turns that off.
 

@@ -54,7 +54,7 @@ pub struct Reading {
 
 /// Levels the front camera by the device's gravity: fed, at each frame, the newest reading and the turn the camera's
 /// frames are given at (clockwise, in degrees), it levels once a second's readings are still, again each time the
-/// frames turn, and again when a still second's up is [`RELEVEL_DEG`] from the one levelled by.
+/// frames turn, at a recenter, and again when a still second's up is [`RELEVEL_DEG`] from the one levelled by.
 #[derive(Debug)]
 pub struct Levelling {
     started_ns: i64,
@@ -67,6 +67,8 @@ pub struct Levelling {
     mount_deg: Option<f64>,
     /// The frames' turn the centre is levelled for, and the up it is levelled by, once it is.
     levelled: Option<(f64, [f64; 3])>,
+    /// A recenter came: the next still second is levelled by, within [`RELEVEL_DEG`] or not.
+    again: bool,
     window: Vec<[f64; 3]>,
     window_turn: f64,
     window_from_s: f64,
@@ -82,10 +84,17 @@ impl Levelling {
             last_at_s: None,
             mount_deg: None,
             levelled: None,
+            again: false,
             window: Vec::new(),
             window_turn: f64::NAN,
             window_from_s: 0.0,
         }
+    }
+
+    /// Levels again by the next second held still from now on, the centre levelled as it is until then.
+    pub fn level_again(&mut self) {
+        self.again = true;
+        self.window.clear();
     }
 
     pub fn step(&mut self, reading: Option<Reading>, turn_deg: f64, now_ns: i64) -> Step {
@@ -131,12 +140,13 @@ impl Levelling {
             },
         };
         let up = camera_tilt::up_from_core_motion_gravity(gravity, (turn_deg - mount).rem_euclid(360.0)).expect("a mean of still readings, made one g long, is gravity's strength");
-        if let Some((_, levelled)) = self.levelled {
+        if let Some((_, levelled)) = self.levelled.filter(|_| !self.again) {
             let cos: f64 = up.iter().zip(levelled).map(|(a, b)| a * b).sum();
             if cos >= RELEVEL_DEG.to_radians().cos() {
                 return Step::Nothing;
             }
         }
+        self.again = false;
         self.levelled = Some((turn_deg, up));
         Step::Level(up)
     }
@@ -269,6 +279,17 @@ mod tests {
         assert_eq!(feed(&mut l, tipped_back(UPRIGHT, 26.0), 90.0, 2000, 60), [], "levelled, a sway under RELEVEL_DEG changes nothing");
         // Tipped up from 20 back to upright, 20 degrees: levelled again.
         assert_level(level_of(&feed(&mut l, UPRIGHT, 90.0, 4000, 70)));
+    }
+
+    #[test]
+    fn a_recenter_levels_by_a_small_move_once() {
+        let mut l = Levelling::new(0);
+        level_of(&feed(&mut l, tipped_back(UPRIGHT, 20.0), 90.0, 0, 40));
+        let moved = tipped_back(UPRIGHT, 26.0);
+        assert_eq!(feed(&mut l, moved, 90.0, 2000, 60), []);
+        l.level_again();
+        let (_, pitch) = camera_tilt::roll_pitch_from_up(level_of(&feed(&mut l, moved, 90.0, 4000, 70)));
+        assert!((pitch.to_degrees() - 26.0).abs() < 1e-9, "pitch {}", pitch.to_degrees());
     }
 
     #[test]

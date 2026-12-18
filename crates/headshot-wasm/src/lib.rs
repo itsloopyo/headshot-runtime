@@ -417,6 +417,14 @@ impl HeadTracker {
         *self.tilt.borrow_mut() = Some(TiltWatch { schedule: Schedule::default(), out: false });
     }
 
+    /// Measures the camera's tilt again, as it may have been moved (a recenter): the centre stays
+    /// levelled as it is until then, and the measuring goes as after `startCameraTilt`. One under
+    /// way starts over, and the frame out from it is still to be answered.
+    #[wasm_bindgen(js_name = measureCameraTiltAgain)]
+    pub fn measure_camera_tilt_again(&self) {
+        self.tilt.borrow_mut().get_or_insert_with(|| TiltWatch { schedule: Schedule::default(), out: false }).schedule.restart();
+    }
+
     /// The measurement of the last frame `process` marked, as `measureCameraTilt` gave it, the
     /// frames then turned `turn_deg` clockwise (see `setTurn`): it is turned on with them to how
     /// they are turned now. Once there are enough, the centre is levelled by them taken together,
@@ -438,10 +446,19 @@ impl HeadTracker {
         Ok(tilt_to_js(&measured).into())
     }
 
-    /// The measuring failed: it ends, and the centre stays as it is.
+    /// The frame out could not be measured: the measuring ends and the centre stays as it is
+    /// (true), unless the frame is from before `measureCameraTiltAgain`, when it goes on (false).
     #[wasm_bindgen(js_name = cameraTiltFailed)]
-    pub fn camera_tilt_failed(&self) {
-        *self.tilt.borrow_mut() = None;
+    pub fn camera_tilt_failed(&self) -> bool {
+        let mut tilt = self.tilt.borrow_mut();
+        if let Some(w) = tilt.as_mut() {
+            w.out = false;
+            if !w.schedule.failed() {
+                return false;
+            }
+        }
+        *tilt = None;
+        true
     }
 
     /// Levels the centre by a phone's or tablet's gravity, in place of measuring the tilt: its

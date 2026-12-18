@@ -257,13 +257,17 @@ pub const TILT_EVERY_NS: i64 = 1_000_000_000;
 /// net wherever it likes (a thread, a worker): it asks [`Schedule::send_now`] at each frame,
 /// measures the frames it is told to, one at a time, and hands each back to
 /// [`Schedule::answered`], which gives the tilt to level by once there are [`TILT_READS`]. A
-/// new camera, or the same one started again, gets a new schedule.
+/// new camera, or the same one started again, gets a new schedule. At a recenter the camera is
+/// measured again, as it may have been moved: by a new schedule, or by [`Schedule::restart`]
+/// while one is measuring. The centre stays levelled as it was until that is done.
 #[derive(Debug, Default)]
 pub struct Schedule {
     busy: bool,
     next_ns: i64,
     reads: Vec<CameraTilt>,
     done: bool,
+    /// The frame out was sent before a restart, so its measurement is let go.
+    stale: bool,
 }
 
 impl Schedule {
@@ -282,12 +286,28 @@ impl Schedule {
     pub fn answered(&mut self, read: CameraTilt) -> Option<CameraTilt> {
         assert!(self.busy, "a measurement answers a frame sent");
         self.busy = false;
+        if std::mem::take(&mut self.stale) {
+            return None;
+        }
         self.reads.push(read);
         if self.reads.len() < TILT_READS {
             return None;
         }
         self.done = true;
         Some(CameraTilt::combine(&self.reads))
+    }
+
+    /// The frame sent could not be measured: whether that ends the measuring. A frame sent before
+    /// a restart does not, as the camera may have been moving then.
+    pub fn failed(&mut self) -> bool {
+        self.busy = false;
+        !std::mem::take(&mut self.stale)
+    }
+
+    /// Measures from the start, on frames from now on. A frame out is still answered, and one is
+    /// sent as soon as it has been.
+    pub fn restart(&mut self) {
+        *self = Schedule { busy: self.busy, stale: self.busy, ..Schedule::default() };
     }
 
     /// The tilt is measured: the net can go.
@@ -783,6 +803,34 @@ mod tests {
         let tilt = s.answered(read(1.0, -10.0, 70.0, 1.0)).expect("three reads level");
         assert!((tilt.pitch_deg + 10.0).abs() < 1e-9);
         assert!(s.done() && !s.send_now(9 * TILT_EVERY_NS));
+    }
+
+    #[test]
+    fn a_schedule_restarted_lets_go_of_what_it_read_before_and_of_the_frame_out() {
+        let (old, new) = (read(1.0, -10.0, 70.0, 1.0), read(1.0, 15.0, 70.0, 1.0));
+        let mut s = Schedule::default();
+        for k in 0..2 {
+            assert!(s.send_now(k * TILT_EVERY_NS));
+            assert_eq!(s.answered(old), None);
+        }
+        assert!(s.send_now(2 * TILT_EVERY_NS));
+        s.restart();
+        s.restart();
+        assert!(!s.send_now(2 * TILT_EVERY_NS + 1), "still one out at a time");
+        assert_eq!(s.answered(old), None, "the third read is from before the restart");
+        for k in 0..2 {
+            assert!(s.send_now(2 * TILT_EVERY_NS + 2 + k * TILT_EVERY_NS), "read {k}, the first as soon as the frame out is answered");
+            assert_eq!(s.answered(new), None);
+        }
+        assert!(s.send_now(5 * TILT_EVERY_NS));
+        let tilt = s.answered(new).expect("three reads since the restart level");
+        assert!((tilt.pitch_deg - 15.0).abs() < 1e-9, "{tilt:?}");
+        s.restart();
+        assert!(!s.done() && s.send_now(5 * TILT_EVERY_NS + 1), "one that is done measures again");
+        s.restart();
+        assert!(!s.failed(), "a failure on a frame from before the restart ends nothing");
+        assert!(s.send_now(5 * TILT_EVERY_NS + 2));
+        assert!(s.failed(), "one on a frame since does");
     }
 
     #[test]

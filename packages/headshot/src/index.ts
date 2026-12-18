@@ -103,9 +103,9 @@ export interface StartOptions {
    */
   cameraTilt?: boolean;
   /**
-   * Called with `{ measuring: true }` when the tilt starts being worked out, then with what was found (`CameraTilt`
-   * from the net, `DeviceTilt` from gravity) or `{ error }`. Again when it is worked out anew: the frames turned a way
-   * not known, or the screen turned with gravity. The levelled centre goes to `onCentre` with the next pose.
+   * Called with `{ measuring: true }` when the tilt starts being worked out (not at a recenter with gravity), then with what was found (`CameraTilt`
+   * from the net, `DeviceTilt` from gravity) or `{ error }`. Again when it is worked out anew: at a `recenter()`, when
+   * the frames turned a way not known, or when the screen turned with gravity. The levelled centre goes to `onCentre` with the next pose.
    */
   onCameraTilt?: (tilt: CameraTiltReport) => void;
 }
@@ -526,7 +526,11 @@ class Prepared implements PreparedHeadTracker {
       get status() {
         return feed.status;
       },
-      recenter: () => feed.recenter(() => send({ type: 'recenter' })),
+      recenter: () =>
+        feed.recenter(() => {
+          gravity.readAgain();
+          send({ type: 'recenter' });
+        }),
       setFov: (fovDeg) => {
         checkFov(fovDeg);
         send({ type: 'fov', fovDeg });

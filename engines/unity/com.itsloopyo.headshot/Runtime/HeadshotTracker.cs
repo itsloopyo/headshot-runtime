@@ -62,7 +62,7 @@ namespace Itsloopyo.Headshot
         [Range(0, 65535)] [SerializeField] int opentrackPort = DefaultOpenTrackPort;
         [Tooltip("Listen for OpenTrack on this machine only (127.0.0.1), so a sender on another machine is not heard. Off: a phone on the network can send.")]
         [SerializeField] bool opentrackLocalOnly;
-        [Tooltip("Measure the camera's tilt from its first frames and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) Read when the tracker is enabled.")]
+        [Tooltip("Measure the camera's tilt from its first frames and again at each recenter and level the centre by it, so leaning toward the screen moves the view forward even if the head was tipped up or down when it was centred. (Turning the head turns the view about the vertical with this on or off.) Read when the tracker is enabled.")]
         public bool cameraTilt = true;
         [Tooltip("Save each camera's centre in PlayerPrefs and restore it the next time that camera opens.")]
         public bool keepCentre = true;
