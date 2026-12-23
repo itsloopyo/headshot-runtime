@@ -1,0 +1,58 @@
+# Every build and test runs in these containers; pixi's tasks call them. The source is mounted
+# in, and each toolchain's downloads and build output live in named volumes.
+services:
+  rust:
+    build: { context: docker, dockerfile: rust.Dockerfile }
+    image: headshot-runtime-rust
+    init: true
+    working_dir: /src
+    environment:
+      CARGO_TARGET_DIR: /target
+    volumes:
+      - .:/src
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/target
+  # The Rust toolchain with Android's targets and the NDK, for headshot-jni.
+  android:
+    build: { context: docker, dockerfile: android.Dockerfile }
+    image: headshot-runtime-android
+    init: true
+    working_dir: /src
+    environment:
+      CARGO_TARGET_DIR: /target
+    volumes:
+      - .:/src
+      - cargo-registry:/usr/local/cargo/registry
+      - android-target:/target
+  python:
+    build: { context: docker, dockerfile: python.Dockerfile }
+    image: headshot-runtime-python
+    init: true
+    working_dir: /src
+    volumes:
+      - .:/src
+  # The demo page, on this machine only: pixi run demo.
+  demo:
+    image: node:24.22.0-bookworm-slim@sha256:91acba91b842bec0bf7ea6f5e09c644c7ccad72c4996ed9616d861d1c7cd60d4
+    init: true
+    working_dir: /src/packages/headshot
+    command: node scripts/serve.mjs
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./packages/headshot:/src/packages/headshot:ro
+  node:
+    image: node:24.22.0-bookworm-slim@sha256:91acba91b842bec0bf7ea6f5e09c644c7ccad72c4996ed9616d861d1c7cd60d4
+    init: true
+    working_dir: /src/packages/headshot
+    environment:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    volumes:
+      - .:/src
+      - pnpm-store:/pnpm-store
+
+volumes:
+  cargo-registry:
+  cargo-target:
+  android-target:
+  pnpm-store:

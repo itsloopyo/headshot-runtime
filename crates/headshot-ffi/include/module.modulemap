@@ -1,0 +1,4 @@
+module HeadshotFFI {
+    header "headshot.h"
+    export *
+}

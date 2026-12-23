@@ -1,0 +1,26 @@
+[configuration]
+
+entry_symbol = "headshot_godot_init"
+compatibility_minimum = "4.3"
+reloadable = false
+
+[libraries]
+
+windows.x86_64 = "res://addons/headshot/bin/windows-x86_64/headshot_godot.dll"
+linux.x86_64 = "res://addons/headshot/bin/linux-x86_64/libheadshot_godot.so"
+macos.arm64 = "res://addons/headshot/bin/macos-arm64/libheadshot_godot.dylib"
+
+[dependencies]
+
+windows.x86_64 = {
+    "res://addons/headshot/bin/windows-x86_64/headshot_engine.dll": "",
+    "res://addons/headshot/bin/windows-x86_64/onnxruntime.dll": ""
+}
+linux.x86_64 = {
+    "res://addons/headshot/bin/linux-x86_64/libheadshot_engine.so": "",
+    "res://addons/headshot/bin/linux-x86_64/libonnxruntime.so": ""
+}
+macos.arm64 = {
+    "res://addons/headshot/bin/macos-arm64/libheadshot_engine.dylib": "",
+    "res://addons/headshot/bin/macos-arm64/libonnxruntime.dylib": ""
+}

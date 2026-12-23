@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM"] },
+  "include": ["src/index.ts", "src/types.ts", "src/native.ts", "src/fill.ts", "src/checks.ts", "src/arkit.ts", "src/smoothed.ts", "src/fresh.ts", "src/feed.ts", "src/camera.ts", "src/frames.ts", "src/gravity.ts", "src/lock-on.ts"]
+}

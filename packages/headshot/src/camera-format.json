@@ -1,0 +1,11 @@
+{
+  "maxFps": 60,
+  "sameRateFps": 1,
+  "targetWidth": 1440,
+  "targetHeight": 1080,
+  "webcamMinWidth": 640,
+  "webcamMinHeight": 480,
+  "phoneMinWidth": 1280,
+  "phoneMinHeight": 720,
+  "minUsableFps": 25
+}
