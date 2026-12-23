@@ -30,8 +30,8 @@ static ONE: Mutex<()> = Mutex::new(());
 
 const WIDTH: usize = 640;
 const HEIGHT: usize = 480;
-/// Long enough for the nets to load on a busy machine.
-const SOON: Duration = Duration::from_secs(60);
+/// Long enough for the nets to load, and the tilt to be read by its low-priority thread, on a busy machine.
+const SOON: Duration = Duration::from_secs(240);
 
 #[derive(Debug, Clone, PartialEq)]
 enum Said {

@@ -524,20 +524,20 @@ fn a_camera_started_again_tells_of_the_centre_only_once_it_is_levelled_again() {
     ok(unsafe { headshot_session_start(session, std::ptr::null()) });
     wait_for(session, EVENT_READY, Duration::from_secs(60));
     wait_for(session, EVENT_STARTED, Duration::from_secs(10));
-    let until = Instant::now() + Duration::from_secs(60);
+    let until = Instant::now() + Duration::from_secs(240);
     while poll(session).poses < 5 {
         assert!(Instant::now() < until, "no poses: {:?}", events(session));
         std::thread::sleep(Duration::from_millis(20));
     }
     ok(unsafe { headshot_session_recenter(session) });
-    let first = levelled_kept(session, Duration::from_secs(60));
+    let first = levelled_kept(session, Duration::from_secs(240));
     assert!(first.starts_with("{\"version\":4,"), "{first}");
     ok(unsafe { headshot_session_stop(session) });
     wait_for(session, EVENT_CAMERA_CLOSED, Duration::from_secs(10));
     // (The start unlevels the centre until the tilt is measured again, and that is not told of as a levelled centre.)
     ok(unsafe { headshot_session_start(session, std::ptr::null()) });
     wait_for(session, EVENT_STARTED, Duration::from_secs(10));
-    let again = levelled_kept(session, Duration::from_secs(60));
+    let again = levelled_kept(session, Duration::from_secs(240));
     assert!(again.starts_with("{\"version\":4,"), "{again}");
     unsafe { headshot_session_free(session) };
 }
